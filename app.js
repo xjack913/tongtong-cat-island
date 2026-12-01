@@ -27,7 +27,8 @@ const PREVIEW_CASE = ['rawcdn.githack.com', 'raw.githack.com'].includes(location
   ? new URLSearchParams(location.search).get('go-preview') : null;
 const PREVIEW_CATS = { '7': 7, '8': 8, '40': 40, win: 8 };
 const PREVIEW = Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
-const STORE_KEY = PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v1';
+const LEGACY_STORE_KEY = 'tong-cat-island-v1';
+const STORE_KEY = PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
 const RING = 2 * Math.PI * 54;
 const NAV = [
   { id: 'park1', label: '島主之家' },
@@ -105,7 +106,10 @@ function track(name, params = {}) {
 
 function readStore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    // 新版只讀取舊存檔來搬家。舊分頁繼續存舊版時，不會蓋掉新版的棋局和錢包。
+    const current = localStorage.getItem(STORE_KEY);
+    const raw = current === null && !PREVIEW ? localStorage.getItem(LEGACY_STORE_KEY) : current;
+    const saved = JSON.parse(raw || 'null');
     if (saved) return saved;
   } catch {
     // 預覽在無法寫入存檔時仍可以看地圖、上課。
@@ -134,6 +138,15 @@ function writeStore(data) {
     // 私密視窗或封鎖網站資料時存不了，這一輪的成績就只留在畫面上
     return false;
   }
+}
+
+function matchRecord(chess) {
+  return chess ? { id: chess.id, cat: chess.cat, moves: chess.moves } : null;
+}
+
+async function cardMatchKey(code) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 // 音效全部用 Web Audio 現場合成，不載入任何檔案；要等使用者點過畫面才會出聲
@@ -333,6 +346,7 @@ function start(hotData = {}, ownsStore = false) {
   let coachOpen = false;
   let followingCoach = false;
   let learnOpen = false;
+  let cardAction = null;
 
   // 學習數學島：貓寫好放在講桌上的作業、正在改的那一疊
   let homework = sanitizeHomework(stored.hw, Date.now(), cats.length);
@@ -356,6 +370,7 @@ function start(hotData = {}, ownsStore = false) {
   });
   let match = readMatch(stored.goMatch, cats.length);
   if (match && !match.result && match.moves.length % 2) match = null;
+  let parkedMatches = { ...stored.goParked };
   // 升級前就達標的徽章直接給，不用一次跳一大串提示
   if (!hadProfile) award(profile, dayKey());
   // 上次來是哪一天，回到島主之家時才知道有哪些新公告；markDay 會把它換成今天，要先記下來
@@ -405,10 +420,10 @@ function start(hotData = {}, ownsStore = false) {
     return Object.fromEntries(Object.keys(UNLOCK).map((id) => [id, Math.max(0, UNLOCK[id] - n)]));
   }
 
-  function save(chess = match, ownerProfile = profile) {
-    const goMatch = chess ? { id: chess.id, cat: chess.cat, moves: chess.moves } : null;
+  function save(chess = match, ownerProfile = profile, goParked = parkedMatches) {
     return writeStore({
-      records, race: raceBoard, sound: sound.on, diaries, diarySeeded: true, storySeen, hw: homework, profile: ownerProfile, news: newsLog, stayHome: atHome, sleepAt, goMatch,
+      records, race: raceBoard, sound: sound.on, diaries, diarySeeded: true, storySeen, hw: homework,
+      profile: ownerProfile, news: newsLog, stayHome: atHome, sleepAt, goMatch: matchRecord(chess), goParked,
       adoptV: 1, bridgeSeen, before: stored.before, starter, pending, offer, introduced,
     });
   }
@@ -656,6 +671,7 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   function commitMatch(next, { cost = 0, reward = 0 } = {}) {
+    if (cardAction?.kind === 'restore') return '正在找島主卡，等一下再下棋。';
     // 棋局與錢包用同一份存檔。失敗時繼續顯示上一個成功存下來的盤面。
     const nextProfile = { ...profile, counts: { ...profile.counts }, earned: { ...profile.earned } };
     if (cost && !usePower(nextProfile, cost)) return '電不夠了，去商店買吃的，或回家睡覺。';
@@ -1037,21 +1053,15 @@ function start(hotData = {}, ownsStore = false) {
 
   // ---------- 島主暗號：存到雲端，換裝置或資料不見都找得回來 ----------
   // 平常只存在這臺裝置；有暗號之後，動作停下來 20 秒、或離開頁面時送一次。連不上就先記在本機，等一下再試
-  let cloudState = 'idle'; // idle、saving、saved、offline、missing
+  let cloudState = 'idle';
   let syncTimer = 0;
-  let syncBusy = false;
-  let linking = false;
+  let syncFlight = null;
   let lastSent = '';
   $('cloud-input').placeholder = zhuyin('例如 K7MP-3XQ2');
 
   function newDeviceId() {
     if (crypto.randomUUID) return crypto.randomUUID();
     return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  function deviceId() {
-    if (!profile.cloud.deviceId) profile.cloud.deviceId = newDeviceId();
-    return profile.cloud.deviceId;
   }
 
   // 用 text/plain 送，瀏覽器不用先問一次 CORS，關分頁時也送得出去。連不上回 status 0
@@ -1074,12 +1084,16 @@ function start(hotData = {}, ownsStore = false) {
   function receiveOthers(others) {
     const before = owned().length;
     const renamed = applyRemote(profile, sanitizeDeviceData(others, cats.length));
+    const fresh = award(profile, dayKey());
+    save();
+    renderCloudProgress(before, renamed, fresh);
+  }
+
+  function renderCloudProgress(before, renamed, fresh) {
     // 別臺裝置領養的貓也搬來這臺的島上
     if (owned().length > before) setTimeout(() => catsChanged(before), 0);
     if (renamed) applyName();
     renderWallet();
-    const fresh = award(profile, dayKey());
-    save();
     if (fresh.length) announceBadges(fresh);
     if (!$('profile-card').hidden) renderProfile();
     if (!$('learn-card').hidden) renderLearn();
@@ -1091,47 +1105,59 @@ function start(hotData = {}, ownsStore = false) {
     syncTimer = setTimeout(() => syncNow(), delay);
   }
 
-  async function syncNow({ keepalive = false, force = false } = {}) {
-    // 離開頁面時就算上一次還在路上也要送：頁面一關，上一次沒帶到的數字就沒機會了（重送不會多算）
-    if (!profile.cloud.code || (syncBusy && !keepalive)) return;
-    const code = profile.cloud.code;
+  function syncNow({ keepalive = false, force = false, action = null } = {}) {
+    const owner = profile.cloud;
+    if (!owner.code || syncFlight || (cardAction?.kind === 'restore' && action !== cardAction)) return;
+    if (!owner.deviceId) owner.deviceId = newDeviceId();
+    const { code, deviceId } = owner;
     const data = ownData(profile);
     const sent = JSON.stringify(data);
     if (sent === lastSent && !force) return;
-    syncBusy = true;
     clearTimeout(syncTimer);
-    const res = await cloudPost('/sync', { code, deviceId: deviceId(), data }, keepalive);
-    syncBusy = false;
-    if (code !== profile.cloud.code) return;
-    if (res.status === 200) {
-      lastSent = sent;
-      receiveOthers(res.body.others);
-      setCloudState('saved');
-      if (JSON.stringify(ownData(profile)) !== lastSent) scheduleSync();
-    } else if (res.status === 404) {
-      setCloudState('missing');
-    } else {
-      setCloudState('offline');
-      scheduleSync(60000);
-    }
+    const flight = cloudPost('/sync', { code, deviceId, data }, keepalive).then((res) => {
+      if (profile.cloud !== owner) return false;
+      if (res.status === 200 && res.body?.others?.counts) {
+        lastSent = sent;
+        receiveOthers(res.body.others);
+        setCloudState('saved');
+        if (JSON.stringify(ownData(profile)) !== lastSent) scheduleSync();
+        return true;
+      }
+      setCloudState(res.status === 404 ? 'missing' : 'offline');
+      if (res.status !== 404) scheduleSync(60000);
+      return false;
+    }).finally(() => {
+      syncFlight = null;
+    });
+    syncFlight = flight;
+    return flight;
   }
 
   // 開一張新卡：這臺裝置到現在累積的都帶上去
   async function linkCloud() {
-    if (profile.cloud.code || linking) return;
-    linking = true;
+    if (profile.cloud.code || cardAction) return;
+    const owner = profile.cloud;
+    const action = { kind: 'link' };
+    cardAction = action;
     setCloudState('saving');
-    const data = ownData(profile);
-    const res = await cloudPost('/players', { deviceId: deviceId(), data });
-    linking = false;
+    const deviceId = owner.deviceId || newDeviceId();
+    const sent = JSON.stringify(ownData(profile));
+    const res = await cloudPost('/players', { deviceId, data: JSON.parse(sent) });
+    if (cardAction !== action) return;
+    cardAction = null;
+    if (profile.cloud !== owner) return;
     const code = res.status === 200 ? normalizeCode(res.body.code) : '';
     if (!code) {
       setCloudState('offline');
       return;
     }
-    profile.cloud.code = code;
-    lastSent = JSON.stringify(data);
-    save();
+    const next = { ...profile, cloud: { code, deviceId } };
+    if (!save(match, next)) {
+      setCloudState('storage');
+      return;
+    }
+    Object.assign(profile, next);
+    lastSent = sent;
     setCloudState('saved');
     if (!$('profile-card').hidden) renderProfile();
     if (JSON.stringify(ownData(profile)) !== lastSent) scheduleSync();
@@ -1143,6 +1169,7 @@ function start(hotData = {}, ownsStore = false) {
     saved: '已經存好了。',
     offline: '現在連不上，數字還記在這臺裝置上，等一下會再試。',
     missing: '島上的資料庫找不到這組暗號，數字還記在這臺裝置上。',
+    storage: '這臺裝置存不下島主卡，請允許網站儲存資料後再試一次。',
   };
 
   function renderCloud() {
@@ -1150,7 +1177,7 @@ function start(hotData = {}, ownsStore = false) {
     $('cloud-has').hidden = !code;
     $('cloud-none').hidden = !!code || profileEditing;
     $('cloud-code').textContent = formatCode(code);
-    const status = code || cloudState === 'offline' ? CLOUD_STATUS[cloudState] : '';
+    const status = code || cloudState !== 'saved' ? CLOUD_STATUS[cloudState] : '';
     $('cloud-status').hidden = !status;
     $('cloud-status').textContent = status;
     $('cloud-switch-note').hidden = !code;
@@ -1160,6 +1187,10 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   function closeRestore() {
+    if (cardAction?.kind === 'restore') {
+      cardAction = null;
+      scheduleSync();
+    }
     $('cloud-restore').hidden = true;
     $('cloud-restore-open').hidden = false;
     $('cloud-error').hidden = true;
@@ -1175,6 +1206,11 @@ function start(hotData = {}, ownsStore = false) {
 
   // 輸入暗號找回卡：先不帶資料問一次，暗號對了才動這臺裝置的存檔
   async function restoreCard(raw) {
+    if (cardAction?.kind === 'restore') return;
+    if (cardAction) {
+      restoreError('正在存新的島主卡，等一下再試一次。');
+      return;
+    }
     const code = normalizeCode(raw);
     if (!code) {
       restoreError('暗號是 8 碼英文字母和數字，再看一次有沒有打錯。');
@@ -1185,43 +1221,93 @@ function start(hotData = {}, ownsStore = false) {
       showToast('這就是你現在的卡', '不用再找一次');
       return;
     }
+    const action = { kind: 'restore' };
+    cardAction = action;
     $('cloud-find').disabled = true;
-    const switching = !!profile.cloud.code;
-    const id = switching ? newDeviceId() : deviceId();
-    const res = await cloudPost('/sync', { code, deviceId: id });
-    if (res.status === 404) {
-      restoreError('找不到這組暗號，再看一次有沒有打錯。');
-      return;
-    }
-    if (res.status !== 200) {
-      restoreError('現在連不上，等一下再試一次。');
-      return;
-    }
-    // 這臺原本是別張卡：先把舊卡存好再換；還沒有卡的話，這臺已經玩的數字會加進找回來的卡
-    if (switching) {
-      await syncNow({ force: true });
+    const owner = profile.cloud;
+    const switching = !!owner.code;
+    const deviceId = (switching ? '' : owner.deviceId) || newDeviceId();
+    try {
+      const res = await cloudPost('/sync', { code, deviceId });
+      if (cardAction !== action || profile.cloud !== owner) return;
+      if (res.status === 404) {
+        restoreError('找不到這組暗號，再看一次有沒有打錯。');
+        return;
+      }
+      if (res.status !== 200 || !res.body?.others?.counts) {
+        restoreError('現在連不上，等一下再試一次。');
+        return;
+      }
+      let nextMatch = match;
+      let nextParked = parkedMatches;
+      if (switching) {
+        nextMatch = null;
+        // 棋盤只存本機。換回原本的卡時，繼續同一局。
+        const unfinished = match && !match.result;
+        if (unfinished || Object.keys(parkedMatches).length) {
+          if (!crypto.subtle) {
+            restoreError('這臺裝置暫時無法保存棋局，請稍後再換卡。');
+            return;
+          }
+          const [from, to] = await Promise.all([cardMatchKey(owner.code), cardMatchKey(code)]);
+          if (cardAction !== action || profile.cloud !== owner) return;
+          nextParked = { ...parkedMatches };
+          nextMatch = readMatch(nextParked[to], cats.length);
+          if (nextMatch && (nextMatch.result || nextMatch.moves.length % 2)) nextMatch = null;
+          delete nextParked[to];
+          if (unfinished) nextParked[from] = matchRecord(match);
+        }
+        if (syncFlight) await syncFlight;
+        if (cardAction !== action || profile.cloud !== owner) return;
+        // 舊卡有新進度時補送一次。必須等雲端確認最新的進度才換卡。
+        let saved = await syncNow({ force: true, action });
+        if (cardAction !== action || profile.cloud !== owner) return;
+        if (saved && JSON.stringify(ownData(profile)) !== lastSent) {
+          saved = await syncNow({ force: true, action });
+          if (cardAction !== action || profile.cloud !== owner) return;
+        }
+        if (!saved || JSON.stringify(ownData(profile)) !== lastSent) {
+          restoreError('原本的島主卡還沒存好，這臺的進度還在，等一下再試一次。');
+          return;
+        }
+      }
+
       const today = dayKey();
+      const next = switching ? sanitizeProfile({ firstDay: today, lastDay: today }, cats.length) : { ...profile };
+      next.asked = true;
+      next.cloud = { code, deviceId };
+      const before = switching ? 0 : owned().length;
+      applyRemote(next, sanitizeDeviceData(res.body.others, cats.length));
+      const fresh = award(next, today);
+      if (!save(nextMatch, next, nextParked)) {
+        restoreError('這臺裝置存不下島主卡，請允許網站儲存資料後再試一次。');
+        return;
+      }
+      Object.assign(profile, next);
+      match = nextMatch;
+      parkedMatches = nextParked;
+      lastSent = '';
+      profileEditing = false;
+      cardAction = null;
+      closeRestore();
       if (!$('board-card').hidden) closeCards();
-      match = null;
-      Object.assign(profile, sanitizeProfile({ firstDay: today, lastDay: today }, cats.length));
+      renderCloudProgress(before, true, fresh);
+      if (switching) {
+        scene.setOpen(needMap());
+        updateNav();
+      }
+      syncOwnerButtons();
+      setCloudState('saving');
+      renderProfile();
+      sound.play('stamp');
+      showToast('找回來了！', `${who()}，歡迎回來`);
+      syncNow({ force: true });
+    } finally {
+      if (cardAction === action) {
+        cardAction = null;
+        $('cloud-find').disabled = false;
+      }
     }
-    profile.asked = true;
-    profile.cloud = { code, deviceId: id };
-    lastSent = '';
-    profileEditing = false;
-    closeRestore();
-    receiveOthers(res.body.others);
-    if (switching) {
-      scene.setOpen(needMap());
-      updateNav();
-    }
-    applyName();
-    syncOwnerButtons();
-    setCloudState('saving');
-    renderProfile();
-    sound.play('stamp');
-    showToast('找回來了！', `${who()}，歡迎回來`);
-    syncNow({ force: true });
   }
 
   $('cloud-get').addEventListener('click', () => {
@@ -2737,6 +2823,7 @@ function start(hotData = {}, ownsStore = false) {
 
   // ---------- 卡片 ----------
   function closeCards() {
+    if (!$('cloud-restore').hidden) closeRestore();
     document.querySelectorAll('.card').forEach((card) => {
       card.hidden = true;
     });
