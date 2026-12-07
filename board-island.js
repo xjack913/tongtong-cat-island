@@ -183,7 +183,7 @@ export function createBoardIsland({ $, el, cats, owned, catIcon, getMatch, start
     $('board-progress').hidden = view !== 'go';
     $('board-turn-actions').hidden = true;
     status.dataset.tone = '';
-    $('board-title').textContent = { home: '圍棋島', pick: '挑一隻貓貓', match: '來下圍棋', go: '小熊老師的圍棋課（G1）' }[view];
+    $('board-title').textContent = { home: '圍棋島', pick: '挑一隻貓貓', match: '來下圍棋', go: '小熊老師（G1）的圍棋課' }[view];
     $('board-play').setAttribute('aria-pressed', String(view === 'pick' || view === 'match'));
     $('board-learn').setAttribute('aria-pressed', String(view === 'go'));
     if (view === 'pick') {
