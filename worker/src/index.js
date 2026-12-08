@@ -1,7 +1,7 @@
 // 桐桐貓貓島的島主卡雲端存檔（Cloudflare Worker＋D1）
 //
 //   POST /players {deviceId, data}        → 開一張新卡，回傳島主暗號
-//   POST /sync    {code, deviceId, data?} → 存這臺裝置的資料（可省略），回傳別臺裝置合起來的資料
+//   POST /sync    {code, deviceId, data?, restore?} → 同步，找回卡時也回傳這臺裝置的資料
 //
 // 只存玩家取的名字和遊戲裡的數字，不收 email、不記 IP。
 // 暗號只存雜湊，資料庫裡看不出原本的暗號；只有帶著暗號才讀得到那張卡。
@@ -69,11 +69,17 @@ async function devicesOf(env, id) {
   return results;
 }
 
-async function saveDevice(env, id, deviceId, data) {
-  await env.DB.prepare(
-    `INSERT INTO devices (player_id, device_id, data, updated_at) VALUES (?1, ?2, ?3, ?4)
-     ON CONFLICT (player_id, device_id) DO UPDATE SET data = ?3, updated_at = ?4`,
-  ).bind(id, deviceId, JSON.stringify(data), new Date().toISOString()).run();
+async function saveDevice(env, id, deviceId, data, previous) {
+  const now = new Date().toISOString();
+  const write = previous === undefined
+    ? env.DB.prepare(
+      `INSERT OR IGNORE INTO devices (player_id, device_id, data, updated_at)
+       SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM devices WHERE player_id = ?1) < ?5`,
+    ).bind(id, deviceId, data, now, MAX_DEVICES)
+    : env.DB.prepare(
+      'UPDATE devices SET data = ?3, updated_at = ?4 WHERE player_id = ?1 AND device_id = ?2 AND data = ?5',
+    ).bind(id, deviceId, data, now, previous);
+  return (await write.run()).meta.changes === 1;
 }
 
 async function createPlayer(env, body, headers) {
@@ -85,7 +91,7 @@ async function createPlayer(env, body, headers) {
     const inserted = await env.DB.prepare('INSERT OR IGNORE INTO players (id, created_at) VALUES (?, ?)')
       .bind(id, new Date().toISOString()).run();
     if (inserted.meta.changes === 1) {
-      await saveDevice(env, id, body.deviceId, data);
+      await saveDevice(env, id, body.deviceId, JSON.stringify(data));
       return json({ code, others: mergeDevices([], CAT_LIMIT) }, 200, headers);
     }
   }
@@ -99,18 +105,25 @@ async function sync(env, body, headers) {
   const player = await env.DB.prepare('SELECT id FROM players WHERE id = ?').bind(id).first();
   if (!player) return json({ error: 'not found' }, 404, headers);
 
-  const rows = await devicesOf(env, id);
-  const mine = rows.find((row) => row.device_id === body.deviceId);
-  const others = rows.filter((row) => row.device_id !== body.deviceId).map(parseRow);
-
-  if (body.data) {
-    if (!mine && rows.length >= MAX_DEVICES) return json({ error: 'too many devices' }, 409, headers);
-    const incoming = sanitizeDeviceData(body.data, CAT_LIMIT);
-    const merged = mine ? mergeOwn(parseRow(mine), incoming) : incoming;
-    // 沒有變就不寫，省 D1 的免費額度
-    if (!mine || JSON.stringify(parseRow(mine)) !== JSON.stringify(merged)) await saveDevice(env, id, body.deviceId, merged);
+  const incoming = body.data ? sanitizeDeviceData(body.data, CAT_LIMIT) : null;
+  for (let tries = 0; tries < 5; tries++) {
+    const rows = await devicesOf(env, id);
+    const row = rows.find((item) => item.device_id === body.deviceId);
+    const previous = row ? parseRow(row) : null;
+    let mine = previous;
+    if (incoming) {
+      if (!row && rows.length >= MAX_DEVICES) return json({ error: 'too many devices' }, 409, headers);
+      mine = previous ? mergeOwn(previous, incoming) : incoming;
+      const data = JSON.stringify(mine);
+      // 若同一臺裝置的另一筆寫入先完成，重新讀取再合併。
+      if (data !== row?.data && !await saveDevice(env, id, body.deviceId, data, row?.data)) continue;
+    }
+    const others = rows.filter((item) => item.device_id !== body.deviceId).map(parseRow);
+    const reply = { others: mergeDevices(others, CAT_LIMIT) };
+    if (body.restore === true) reply.mine = mine;
+    return json(reply, 200, headers);
   }
-  return json({ others: mergeDevices(others, CAT_LIMIT) }, 200, headers);
+  return json({ error: 'try again' }, 503, headers);
 }
 
 export default {

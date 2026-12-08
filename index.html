@@ -23,6 +23,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bpmf+Huninn&display=swap">
+<link rel="stylesheet" href="board-island.css">
+<link rel="stylesheet" href="weather.css">
 <style>
   /* 桐桐貓貓島：滿版 3D 群島，介面像貼紙一樣浮在上面（粗墨線、圓角、底下一條實心陰影）。
      主色是桐桐印章的藍紫墨色，成績用陽光黃，三座跳臺綠、橘、珊瑚紅。
@@ -277,9 +279,9 @@
   .designer__name { display: flex; align-items: center; gap: 8px; font-size: 18px; color: var(--ink-deep); }
   .designer__name svg { width: 40px; height: 40px; color: var(--ink); }
   .designer p { font-size: 15px; color: var(--text-2); }
-  .designer figure { margin: 4px 0 0; }
-  .designer img { display: block; width: 100%; height: auto; border-radius: 14px; border: 2px solid var(--line); }
-  .designer figcaption { margin-top: 4px; font-size: 13px; color: var(--text-2); }
+  .island-sketch { margin: 12px 0 0; }
+  .island-sketch img { display: block; width: 100%; height: auto; box-sizing: border-box; border-radius: 14px; border: 2px solid var(--line); }
+  .island-sketch figcaption { margin-top: 6px; font-size: 15px; color: var(--text-2); }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chip {
@@ -888,7 +890,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path id="sound-wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
         <span class="tool__label" id="sound-label">聲音開</span>
       </button>
-      <button class="sticker" id="report-open" type="button" aria-label="回報問題">
+      <button class="sticker" id="weather-open" type="button" aria-label="島上天氣" aria-controls="weather-card" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M13 3v2M6 6l1.5 1.5M19 6l-1.5 1.5M4 13h2m13 0h2"/><path d="M8.5 12a4.5 4.5 0 1 1 9 0M6 20h11a3.5 3.5 0 0 0 0-7c-.3 0-.7 0-1 .1a5 5 0 0 0-9.1 1.9A2.6 2.6 0 1 0 6 20Z"/>
+        </svg>
+        <span class="tool__label">天氣</span>
+      </button>
+      <button class="sticker" id="report-open" type="button" aria-label="回報問題" aria-controls="report-card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>
         <span class="tool__label">回報問題</span>
       </button>
@@ -990,6 +998,10 @@
       </div>
       <button class="card__close" type="button" data-close aria-label="關閉">×</button>
     </div>
+    <figure class="island-sketch">
+      <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島：有三座跳臺、表演區和魚池，島與島之間用木板橋連起來。" width="1200" height="786" loading="lazy">
+      <figcaption id="story-sketch-credit">島的設計師是小學生桐桐。這是她畫的第二版設計圖。</figcaption>
+    </figure>
     <div class="story" id="story-text">
       <p>有些家貓被丟掉以後，變成了流浪貓。很愛貓的桐桐，想給牠們一個家。</p>
       <p>現在你是這座島的島主，可是島上還沒有貓。到右下角的貓貓領養島，找假扮成貓的人領養第一批貓貓吧！</p>
@@ -1012,6 +1024,10 @@
       </div>
       <button class="card__close" type="button" data-close aria-label="關閉">×</button>
     </div>
+    <figure class="island-sketch">
+      <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島設計圖：中間是有「桐」字招牌的房子，周圍有三座跳臺、有階梯舞臺的表演區、畫滿小紙箱的多多紙箱區、有書桌的日記區、有魚池的合體公園、兩座公園和 1、2、3 名的頒獎臺，用木板橋連起來，到處都是貓。" width="1200" height="786" loading="lazy">
+      <figcaption>島的設計師是小學生桐桐。這是她畫的第二版設計圖。</figcaption>
+    </figure>
     <section class="story-box" aria-labelledby="story-box-title">
       <p class="story-box__title" id="story-box-title">島的故事</p>
       <p>這是一座桐桐貓貓群島。來到這裡，你就是<span id="help-who">這座島的島主</span>，貓貓都是你的島民。可以在不同的島上做不同的事，自由探險。</p>
@@ -1037,6 +1053,7 @@
       <li data-need="diary"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>日記區</b>貓貓會把今天做的事寫成日記。按貓掌幫日記蓋掌印，按「唸給我聽」就會唸出來。</span></li>
       <li data-need="track"><span class="help-icon" aria-hidden="true">7</span><span><b>跑步田徑場島</b>七隻貓各站一條跑道，到齊後按「開始比賽」，跑一圈看誰第一名。跑道外面的草場，也常有貓跑來跑去。</span></li>
       <li data-need="learn"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 3.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9.4 19.6 4 21l1.4-5.4z"/></svg></span><span><b>學習數學島</b>點黑板，戴眼鏡的貓貓老師會上課，教一年級上學期的 9 個單元。島上的貓會自己一直來寫作業，寫好的放在講桌上，貓越多寫越快。點老師或講台就改作業，一次最多改 10 張，你當老師按「寫對了」或「寫錯了」，改錯了老師會提醒你。</span></li>
+      <li data-need="go"><span class="help-icon" aria-hidden="true">棋</span><span><b>圍棋島</b>挑一隻領養的貓貓下圍棋，先累計吃到 5 顆就贏。一場用 5 個電，贏了拿 15 個小魚金幣。小熊老師也會免費教圍棋：氣、吃子、禁著點和打劫。</span></li>
       <li><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>島主卡</b>取一個自己的名字。玩過的東西都會一直累積，下次來還在，還可以收集徽章。記下島主暗號，換裝置也找得回來。</span></li>
       <li data-need="low"><span class="help-icon" aria-hidden="true">？</span><span><b>貓貓教練</b>頭上綁頭帶、用兩隻腳走路。看到晃來晃去、頭上冒「？」的貓，就會叫牠去跳臺跳。</span></li>
       <li data-need="home"><span class="help-icon" aria-hidden="true">z</span><span><b>累了就休息</b>貓貓累了會回貓貓之家睡覺<span data-need="combo park2">，也會去公園休息</span><span data-need="boxes">，還會躲進多多紙箱區的紙箱</span>。點一下貓貓<span data-need="boxes">或紙箱</span>，牠會跟你打招呼。</span></li>
@@ -1047,12 +1064,7 @@
         島的設計師：桐桐
       </p>
       <p>這座島照桐桐畫的設計圖做，島的形狀、位置和木板橋，都跟她畫的一樣。她後來又一直畫新的島、寫新的規則。島上的樹是開白花的油桐樹。</p>
-      <p data-hide="track">等所有的島都蓋好，就看得到桐桐畫的設計圖喔！</p>
       <p data-need="track">桐桐畫的第一張設計圖有十一座島、二十座木板橋。第二次她又加了表演區、多多紙箱區、日記區、合體公園，還有貓貓教練；後來又說要一座學習數學島，放在高階跳臺上面；再後來又畫了一張跑步田徑場島，有七條跑道和一大片草場；又寫了一張島主的電、小魚金幣和貓貓商店的規則，還畫了商店和店員。最新的一張，畫的是貓貓領養島和貓貓考試島。</p>
-      <figure data-need="track">
-        <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島設計圖：中間是有「桐」字招牌的房子，周圍有三座跳臺、有階梯舞臺的表演區、畫滿小紙箱的多多紙箱區、有書桌的日記區、有魚池的合體公園、兩座公園和 1、2、3 名的頒獎臺，用木板橋連起來，到處都是貓。" width="1200" height="786" loading="lazy">
-        <figcaption>桐桐畫的設計圖（第二版）</figcaption>
-      </figure>
     </section>
   </article>
 
@@ -1265,8 +1277,8 @@
       <button class="card__close" id="report-close" type="button" aria-label="關閉">×</button>
     </div>
     <div id="report-form">
-      <p class="card__text">選一個最像的，按送出，桐爸就會收到。</p>
-      <p class="report-where"><span class="report-where__tag">會一起送出</span><span id="report-where"></span>；還有你用的裝置和畫面大小</p>
+      <p class="card__text" id="report-instructions">選一個最像的，按送出，桐爸就會收到。</p>
+      <p class="report-where"><span class="report-where__tag" id="report-where-tag">會一起送出</span><span id="report-where"></span><span id="report-device-note">；還有你用的裝置和畫面大小</span></p>
       <div class="report-kinds" role="group" aria-label="問題的種類">
         <button class="unit-chip report-kind" type="button" data-kind="zhuyin" aria-pressed="false">注音怪怪的</button>
         <button class="unit-chip report-kind" type="button" data-kind="question" aria-pressed="false">題目或答案怪怪的</button>
@@ -1276,10 +1288,14 @@
       <p class="report-note" id="report-note">想多說一點可以打字，不要寫名字、學校和住址喔！</p>
       <textarea class="report-text" id="report-text" rows="3" maxlength="500" aria-label="想多說的話" aria-describedby="report-note" placeholder="不寫也可以"></textarea>
       <p class="report-error" id="report-error" hidden>現在沒有送成功，等一下再按一次送出，或是<a id="report-link" href="#" target="_blank" rel="noopener">改用表單網頁送出</a>（打的字要在那邊再打一次）。</p>
+      <div id="report-copy-fallback" hidden>
+        <label class="report-note" for="report-copy-text">可以長按下方文字，選取並複製回報。</label>
+        <textarea class="report-text" id="report-copy-text" rows="4" readonly></textarea>
+      </div>
     </div>
     <div class="report-done" id="report-done" hidden>
-      <p class="sheet__done-title">送出了！</p>
-      <p class="sheet__done-text">桐爸會去檢查，有錯就會改。</p>
+      <p class="sheet__done-title" id="report-done-title">送出了！</p>
+      <p class="sheet__done-text" id="report-done-text">桐爸會去檢查，有錯就會改。</p>
     </div>
     <div class="card__dock">
       <div class="diary-controls">
@@ -1521,6 +1537,81 @@
       <button class="sticker sticker--solid" id="bridge-go" type="button">去貓貓領養島</button>
     </div>
   </article>
+
+  <article class="card" id="weather-card" hidden aria-labelledby="weather-title">
+    <div class="card__head">
+      <h2 class="card__title" id="weather-title">島上的天氣</h2>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <label class="weather-city-label" for="weather-city">選一座城市</label>
+    <select class="weather-city" id="weather-city"></select>
+    <div class="weather-reading">
+      <p id="weather-local"></p>
+      <p id="weather-condition"></p>
+    </div>
+    <p class="weather-feedback" id="weather-feedback" role="status"></p>
+    <button class="sticker" id="weather-retry" type="button" hidden>重新讀取</button>
+    <div id="weather-demo" class="weather-demo" hidden>
+      <p>試看島上的天氣</p>
+      <div class="weather-demo__options">
+        <button class="sticker" type="button" data-weather-demo="day" aria-pressed="false">晴天</button>
+        <button class="sticker" type="button" data-weather-demo="night" aria-pressed="false">晚上</button>
+        <button class="sticker" type="button" data-weather-demo="rain" aria-pressed="false">下雨</button>
+      </div>
+      <button class="sticker" id="weather-live" type="button" hidden>回到城市天氣</button>
+    </div>
+    <p class="weather-credit">天氣資料由 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> 提供。</p>
+  </article>
+
+  <article class="card" id="board-card" hidden aria-labelledby="board-title">
+    <div class="card__head">
+      <div>
+        <h2 class="card__title" id="board-title">圍棋島</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <div class="card__actions board-menu" aria-label="圍棋島的玩法">
+      <button class="sticker" id="board-play" type="button" aria-pressed="false">跟貓貓下圍棋</button>
+      <button class="sticker" id="board-learn" type="button" aria-pressed="false">跟小熊老師學圍棋</button>
+    </div>
+    <p class="card__text" id="board-home">挑一隻你領養的貓貓下棋，或跟小熊老師學圍棋。</p>
+    <section id="board-pick" hidden aria-label="選對手">
+      <p class="card__text">選一隻貓貓。先吃到 5 顆就贏，每場用 5 個電，贏了拿 15 個小魚金幣。</p>
+      <ul class="board-cats" id="board-cats"></ul>
+      <button class="sticker sticker--solid" id="board-start" type="button" disabled>開始一局</button>
+      <p class="board-status" id="board-pick-error" aria-live="polite"></p>
+    </section>
+    <div id="board-lessons" class="board-menu" hidden aria-label="圍棋課程"></div>
+    <div class="board-layout" id="board-layout" hidden>
+      <figure class="board-figure">
+        <div id="board-grid" class="board-grid" role="group" aria-label="九路棋盤" aria-describedby="board-regions"></div>
+        <figcaption id="board-regions">金角在四角，銀邊沿棋盤外側，草肚皮在中央。正中的星位叫天元。</figcaption>
+      </figure>
+      <div class="board-notes">
+        <p class="board-progress" id="board-progress" hidden></p>
+        <p class="card__lede" id="board-caption"></p>
+        <p class="card__text" id="board-hint"></p>
+        <p class="board-score" id="board-score" hidden></p>
+        <p class="board-status" id="board-status" aria-live="polite"></p>
+        <div class="card__actions" id="board-turn-actions" hidden>
+          <button class="sticker" id="board-pass" type="button">過手</button>
+        </div>
+        <div id="board-result" class="card__actions" hidden>
+          <button class="sticker sticker--solid" id="board-rematch" type="button">再玩一場（5 個電）</button>
+          <button class="sticker" id="board-change" type="button">換一隻貓貓</button>
+        </div>
+        <div id="board-lesson-actions" class="card__actions" hidden>
+          <button class="sticker sticker--solid" id="board-next" type="button" hidden>下一步</button>
+          <button class="sticker" id="board-retry" type="button">重做這一題</button>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <aside id="island-other-tab" class="card" role="status" hidden>
+    <p class="card__lede">這個瀏覽器有另一個分頁正在玩。</p>
+    <p class="card__text">關閉原本的遊戲分頁，就可以從這裡繼續。</p>
+  </aside>
 
   <article class="card" id="chat-card" hidden aria-labelledby="chat-name">
     <div class="card__head">
