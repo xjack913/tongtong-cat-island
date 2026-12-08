@@ -25,7 +25,7 @@ import { createBoardIsland } from './board-island.js';
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const PREVIEW_CASE = ['rawcdn.githack.com', 'raw.githack.com'].includes(location.hostname) || LOCAL_HOST
   ? new URLSearchParams(location.search).get('go-preview') : null;
-const PREVIEW_CATS = { '7': 7, '8': 8, '40': 40, win: 8 };
+const PREVIEW_CATS = { '0': 0, '7': 7, '8': 8, '40': 40, win: 8 };
 const PREVIEW = Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
 const LEGACY_STORE_KEY = 'tong-cat-island-v1';
 const STORE_KEY = PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
@@ -115,6 +115,7 @@ function readStore() {
     // 預覽在無法寫入存檔時仍可以看地圖、上課。
   }
   if (!PREVIEW) return {};
+  if (PREVIEW_CASE === '0') return { sound: false };
   const cats = PREVIEW_CATS[PREVIEW_CASE];
   const win = PREVIEW_CASE === 'win';
   const fixture = {
@@ -1406,7 +1407,7 @@ function start(hotData = {}, ownsStore = false) {
 
   // ---------- 導覽 ----------
   const nav = $('island-nav');
-  NAV.forEach((item) => {
+  const navButtons = NAV.map((item) => {
     const button = el('button', `sticker nav-chip${item.level ? ` nav-chip--${item.level}` : ''}`);
     button.type = 'button';
     button.dataset.island = item.id;
@@ -1430,8 +1431,9 @@ function start(hotData = {}, ownsStore = false) {
       else if (item.id === 'owner') followOwner();
       else goIsland(item.id);
     });
-    nav.append(button);
+    return button;
   });
+  nav.append(...navButtons);
 
   // 還沒看過的新日記數量，標在日記區的導覽鈕上
   function updateBadge() {
@@ -1443,21 +1445,25 @@ function start(hotData = {}, ownsStore = false) {
 
   function updateNav() {
     const need = needMap();
-    nav.querySelectorAll('.nav-chip').forEach((button) => {
-      button.setAttribute('aria-pressed', String(button.dataset.island === focus));
+    const available = [];
+    const locked = [];
+    navButtons.forEach((button, index) => {
+      const { id, label } = NAV[index];
+      const left = need[id === 'owner' ? 'park1' : id] || 0;
+      const group = left > 0 ? locked : available;
+      group.push(button);
+      button.setAttribute('aria-pressed', String(id === focus));
+      button.classList.toggle('is-locked', left > 0);
       const small = button.querySelector('.nav-chip__need');
       if (!small) return;
-      const left = need[button.dataset.island] || 0;
-      button.classList.toggle('is-locked', left > 0);
       // 還沒開的島不給看名字，開了才知道是什麼島
-      const label = NAV.find((n) => n.id === button.dataset.island).label;
-      const construction = CONSTRUCTION.has(button.dataset.island);
+      const construction = CONSTRUCTION.has(id);
       button.querySelector('.nav-chip__name').textContent = left ? '？？？' : construction ? label + '・施工中' : label;
       const stars = button.querySelector('.nav-chip__stars');
-      if (stars) stars.textContent = left ? '' : starsText(button.dataset.island);
+      if (stars) stars.textContent = left ? '' : starsText(id);
       small.hidden = !left;
       // 不用字：鎖頭、貓臉、現在幾隻／要幾隻
-      const goal = UNLOCK[button.dataset.island];
+      const goal = UNLOCK[id];
       const html = left ? `${LOCK_ICON}${CAT_ICON}<b>${goal - left}</b>/${goal}` : '';
       if (small.dataset.html !== html) {
         small.dataset.html = html;
@@ -1466,6 +1472,12 @@ function start(hotData = {}, ownsStore = false) {
       if (left) button.setAttribute('aria-label', `施工中的島，島上有 ${goal - left} 隻貓` + (construction ? `，${goal} 隻可以到外圍看看` : `，要 ${goal} 隻才開放`));
       else button.removeAttribute('aria-label');
     });
+    const active = document.activeElement;
+    [...available, ...locked].forEach((button, index) => {
+      const current = nav.children[index];
+      if (current !== button) nav.insertBefore(button, current);
+    });
+    if (nav.contains(active) && document.activeElement !== active) active.focus({ preventScroll: true });
     syncStick();
   }
 
@@ -2420,7 +2432,8 @@ function start(hotData = {}, ownsStore = false) {
       stopSpeaking();
       return;
     }
-    speak(plainText(`${$('story-title').textContent}${$('story-text').textContent}`).replace(/\s+/g, ''), storyReader);
+    const text = ['story-title', 'story-sketch-credit', 'story-text'].map((id) => $(id).textContent).join('');
+    speak(plainText(text).replace(/\s+/g, ''), storyReader);
     track('read_aloud', { what: 'story' });
   });
 
@@ -2904,6 +2917,7 @@ function start(hotData = {}, ownsStore = false) {
     closeCards();
     if (!open) renderHelp();
     $('help-card').hidden = open;
+    if (!open) $('help-card').scrollTop = 0;
   });
 
   // 「怎麼玩」只介紹已經開放的島：data-need 列的島有一座開了才顯示，data-hide 的島開了就藏起來
