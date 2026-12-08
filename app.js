@@ -14,7 +14,7 @@ import { drawFigure } from './figures.js';
 import { zhuyin, plainText } from './zhuyin.js';
 import {
   BADGES, BADGE_GROUPS, ISLAND_IDS, NAME_MAX, sanitizeProfile, sanitizeDeviceData, cleanName, playerName, stampChar, statValue, total, bestCm, seenCount, bump, addSeen, markDay, award, earnedDayText,
-  normalizeCode, formatCode, ownData, applyRemote, ownedCats, adoptCat,
+  normalizeCode, formatCode, ownData, mergeOwn, applyRemote, ownedCats, adoptCat,
   POWER_MAX, POWER_COST, SHOP_ITEMS, HOMEWORK_REWARD, coins, power, earnCoins, usePower, buyItem, jumpTop, noteJumpTop, jumpGrade, jumpReward, raceReward, sleepGain,
 } from './profile.js';
 import { composeNews, sanitizeNews, recordNews, recordJumpNews, recordRaceNews, chatGreeting, chatPet, chatDoing, chatBest, chatDiary, chatBusy } from './talk.js';
@@ -1226,8 +1226,16 @@ function start(hotData = {}, ownsStore = false) {
     $('cloud-find').disabled = true;
     const owner = profile.cloud;
     const switching = !!owner.code;
-    const deviceId = (switching ? '' : owner.deviceId) || newDeviceId();
+    const deviceId = owner.deviceId || newDeviceId();
     try {
+      if (!owner.deviceId) {
+        owner.deviceId = deviceId;
+        if (!save()) {
+          owner.deviceId = '';
+          restoreError('這臺裝置存不下島主卡，請允許網站儲存資料後再試一次。');
+          return;
+        }
+      }
       const res = await cloudPost('/sync', { code, deviceId });
       if (cardAction !== action || profile.cloud !== owner) return;
       if (res.status === 404) {
@@ -1272,12 +1280,31 @@ function start(hotData = {}, ownsStore = false) {
         }
       }
 
+      // 先確認新卡接受這臺裝置。只登記裝置，舊卡的進度不會送到新卡。
+      const target = await cloudPost('/sync', { code, deviceId, restore: true, data: {} });
+      if (cardAction !== action || profile.cloud !== owner) return;
+      if (target.status === 409) {
+        restoreError('這張島主卡的裝置名額已滿，這臺的進度還在。');
+        return;
+      }
+      if (target.status !== 200 || !target.body?.mine?.counts || !target.body?.others?.counts) {
+        restoreError('新卡還沒存好，這臺的進度還在，等一下再試一次。');
+        return;
+      }
+      if (switching && JSON.stringify(ownData(profile)) !== lastSent) {
+        restoreError('原本的島主卡還沒存好，這臺的進度還在，等一下再試一次。');
+        scheduleSync();
+        return;
+      }
       const today = dayKey();
-      const next = switching ? sanitizeProfile({ firstDay: today, lastDay: today }, cats.length) : { ...profile };
+      const mine = sanitizeDeviceData(target.body.mine, cats.length);
+      const next = switching
+        ? sanitizeProfile({ ...mine, firstDay: today, lastDay: today }, cats.length)
+        : { ...profile, ...mergeOwn(ownData(profile), mine) };
       next.asked = true;
       next.cloud = { code, deviceId };
       const before = switching ? 0 : owned().length;
-      applyRemote(next, sanitizeDeviceData(res.body.others, cats.length));
+      applyRemote(next, sanitizeDeviceData(target.body.others, cats.length));
       const fresh = award(next, today);
       if (!save(nextMatch, next, nextParked)) {
         restoreError('這臺裝置存不下島主卡，請允許網站儲存資料後再試一次。');
@@ -2722,6 +2749,7 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   function openReport(via) {
+    if (PREVIEW) return;
     sound.unlock();
     stopSpeaking();
     reportWhere = reportContext();
@@ -3409,6 +3437,7 @@ function start(hotData = {}, ownsStore = false) {
     if (opened('go') && !introduced.includes('go')) introduceIslands(0);
   }
   tallied();
+  $('report-open').hidden = PREVIEW;
   // 有暗號就先對一次雲端；有名字還沒有暗號（連不上或舊版取的名字）就補開一張
   if (profile.cloud.code) syncNow({ force: true });
   else if (profile.name) linkCloud();

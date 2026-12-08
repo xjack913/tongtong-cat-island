@@ -1,7 +1,7 @@
 // 桐桐貓貓島的島主卡雲端存檔（Cloudflare Worker＋D1）
 //
 //   POST /players {deviceId, data}        → 開一張新卡，回傳島主暗號
-//   POST /sync    {code, deviceId, data?} → 存這臺裝置的資料（可省略），回傳別臺裝置合起來的資料
+//   POST /sync    {code, deviceId, data?, restore?} → 同步，找回卡時也回傳這臺裝置的資料
 //
 // 只存玩家取的名字和遊戲裡的數字，不收 email、不記 IP。
 // 暗號只存雜湊，資料庫裡看不出原本的暗號；只有帶著暗號才讀得到那張卡。
@@ -100,17 +100,21 @@ async function sync(env, body, headers) {
   if (!player) return json({ error: 'not found' }, 404, headers);
 
   const rows = await devicesOf(env, id);
-  const mine = rows.find((row) => row.device_id === body.deviceId);
-  const others = rows.filter((row) => row.device_id !== body.deviceId).map(parseRow);
+  const row = rows.find((item) => item.device_id === body.deviceId);
+  const others = rows.filter((item) => item.device_id !== body.deviceId).map(parseRow);
+  const previous = row ? parseRow(row) : null;
+  let mine = previous;
 
   if (body.data) {
-    if (!mine && rows.length >= MAX_DEVICES) return json({ error: 'too many devices' }, 409, headers);
+    if (!row && rows.length >= MAX_DEVICES) return json({ error: 'too many devices' }, 409, headers);
     const incoming = sanitizeDeviceData(body.data, CAT_LIMIT);
-    const merged = mine ? mergeOwn(parseRow(mine), incoming) : incoming;
+    mine = previous ? mergeOwn(previous, incoming) : incoming;
     // 沒有變就不寫，省 D1 的免費額度
-    if (!mine || JSON.stringify(parseRow(mine)) !== JSON.stringify(merged)) await saveDevice(env, id, body.deviceId, merged);
+    if (!previous || JSON.stringify(previous) !== JSON.stringify(mine)) await saveDevice(env, id, body.deviceId, mine);
   }
-  return json({ others: mergeDevices(others, CAT_LIMIT) }, 200, headers);
+  const reply = { others: mergeDevices(others, CAT_LIMIT) };
+  if (body.restore === true) reply.mine = mine;
+  return json(reply, 200, headers);
 }
 
 export default {
