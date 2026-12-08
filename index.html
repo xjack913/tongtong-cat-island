@@ -889,7 +889,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path id="sound-wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
         <span class="tool__label" id="sound-label">聲音開</span>
       </button>
-      <button class="sticker" id="report-open" type="button" aria-label="回報問題">
+      <button class="sticker" id="report-open" type="button" aria-label="回報問題" aria-controls="report-card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>
         <span class="tool__label">回報問題</span>
       </button>
@@ -1270,8 +1270,8 @@
       <button class="card__close" id="report-close" type="button" aria-label="關閉">×</button>
     </div>
     <div id="report-form">
-      <p class="card__text">選一個最像的，按送出，桐爸就會收到。</p>
-      <p class="report-where"><span class="report-where__tag">會一起送出</span><span id="report-where"></span>；還有你用的裝置和畫面大小</p>
+      <p class="card__text" id="report-instructions">選一個最像的，按送出，桐爸就會收到。</p>
+      <p class="report-where"><span class="report-where__tag" id="report-where-tag">會一起送出</span><span id="report-where"></span><span id="report-device-note">；還有你用的裝置和畫面大小</span></p>
       <div class="report-kinds" role="group" aria-label="問題的種類">
         <button class="unit-chip report-kind" type="button" data-kind="zhuyin" aria-pressed="false">注音怪怪的</button>
         <button class="unit-chip report-kind" type="button" data-kind="question" aria-pressed="false">題目或答案怪怪的</button>
@@ -1281,10 +1281,14 @@
       <p class="report-note" id="report-note">想多說一點可以打字，不要寫名字、學校和住址喔！</p>
       <textarea class="report-text" id="report-text" rows="3" maxlength="500" aria-label="想多說的話" aria-describedby="report-note" placeholder="不寫也可以"></textarea>
       <p class="report-error" id="report-error" hidden>現在沒有送成功，等一下再按一次送出，或是<a id="report-link" href="#" target="_blank" rel="noopener">改用表單網頁送出</a>（打的字要在那邊再打一次）。</p>
+      <div id="report-copy-fallback" hidden>
+        <label class="report-note" for="report-copy-text">可以長按下方文字，選取並複製回報。</label>
+        <textarea class="report-text" id="report-copy-text" rows="4" readonly></textarea>
+      </div>
     </div>
     <div class="report-done" id="report-done" hidden>
-      <p class="sheet__done-title">送出了！</p>
-      <p class="sheet__done-text">桐爸會去檢查，有錯就會改。</p>
+      <p class="sheet__done-title" id="report-done-title">送出了！</p>
+      <p class="sheet__done-text" id="report-done-text">桐爸會去檢查，有錯就會改。</p>
     </div>
     <div class="card__dock">
       <div class="diary-controls">
