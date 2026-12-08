@@ -2734,6 +2734,14 @@ function start(hotData = {}, ownsStore = false) {
   const reportKinds = [...document.querySelectorAll('.report-kind')];
   let reportKind = null;
   let reportWhere = null;
+  if (PREVIEW) {
+    $('report-instructions').textContent = '選一個最像的，複製回報後貼到聊天裡。';
+    $('report-where-tag').textContent = '會一起複製';
+    $('report-device-note').textContent = '；還有畫面大小';
+    $('report-send').textContent = '複製回報';
+    $('report-done-title').textContent = '已複製回報！';
+    $('report-done-text').textContent = '可以把回報貼到聊天裡。';
+  }
 
   function reportContext() {
     if (!$('lesson-card').hidden) {
@@ -2762,8 +2770,7 @@ function start(hotData = {}, ownsStore = false) {
     return { from: 'island', show, detail: show };
   }
 
-  function openReport(via) {
-    if (PREVIEW) return;
+  function openReport() {
     sound.unlock();
     stopSpeaking();
     reportWhere = reportContext();
@@ -2773,6 +2780,8 @@ function start(hotData = {}, ownsStore = false) {
     $('report-text').value = '';
     $('report-form').hidden = false;
     $('report-error').hidden = true;
+    $('report-copy-fallback').hidden = true;
+    $('report-copy-text').value = '';
     $('report-done').hidden = true;
     $('report-send').hidden = false;
     $('report-send').disabled = true;
@@ -2788,7 +2797,7 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   $('report-open').addEventListener('click', () => {
-    if ($('report-card').hidden) openReport('toolbar');
+    if ($('report-card').hidden) openReport();
     else closeReport();
   });
   $('report-close').addEventListener('click', closeReport);
@@ -2805,7 +2814,7 @@ function start(hotData = {}, ownsStore = false) {
       return;
     }
     const text = $('report-done').hidden
-      ? `回報問題。選一個最像的，按送出，桐爸就會收到。可以選：${reportKinds.map((b) => plainText(b.textContent)).join('、')}。${plainText($('report-note').textContent)}`
+      ? `回報問題。${plainText($('report-instructions').textContent)}可以選：${reportKinds.map((b) => plainText(b.textContent)).join('、')}。${plainText($('report-note').textContent)}`
       : plainText($('report-done').textContent).replace(/\s+/g, '');
     speak(text, reportReader);
     track('read_aloud', { what: 'report' });
@@ -2813,33 +2822,52 @@ function start(hotData = {}, ownsStore = false) {
 
   $('report-send').addEventListener('click', async () => {
     if (!reportKind || !reportWhere) return;
-    const fields = {
-      [REPORT_FIELDS.kind]: plainText(reportKind.textContent),
-      [REPORT_FIELDS.where]: reportWhere.detail,
-      [REPORT_FIELDS.text]: $('report-text').value.trim(),
-      [REPORT_FIELDS.device]: `${location.host || '本機檔案'}｜${innerWidth}×${innerHeight}｜${navigator.userAgent}`,
-    };
+    const kind = plainText(reportKind.textContent);
+    const description = $('report-text').value.trim();
     const button = $('report-send');
     button.disabled = true;
-    $('report-error').hidden = true;
-    try {
-      // Google 表單不回 CORS 標頭，只能用 no-cors 送：送得出去就算成功，看不到表單的回覆
-      await fetch(`${REPORT_FORM}/formResponse`, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(fields) });
-    } catch {
-      // 沒有網路，或 claude.ai 上的版本不能直接連 Google：給一個帶好內容的表單網頁連結。
-      // 小朋友打的字不放進網址（會留在瀏覽紀錄），到表單上再打一次
-      const link = new URL(`${REPORT_FORM}/viewform`);
-      link.searchParams.set('usp', 'pp_url');
-      Object.entries(fields).forEach(([key, value]) => {
-        if (key !== REPORT_FIELDS.text) link.searchParams.set(key, value);
-      });
-      $('report-link').href = link.href;
-      $('report-error').hidden = false;
-      $('report-error').scrollIntoView({ block: 'nearest' });
-      button.disabled = false;
-      return;
+    const where = reportWhere;
+    if (PREVIEW) {
+      const draft = ['桐桐貓貓島試玩回報', kind, where.show, `畫面：${innerWidth}×${innerHeight}`, description].filter(Boolean).join('\n');
+      try {
+        await navigator.clipboard.writeText(draft);
+      } catch {
+        if (reportWhere !== where || $('report-card').hidden) return;
+        const field = $('report-copy-text');
+        field.value = draft;
+        $('report-copy-fallback').hidden = false;
+        field.focus();
+        field.select();
+        button.disabled = false;
+        return;
+      }
+      if (reportWhere !== where || $('report-card').hidden) return;
+    } else {
+      const fields = {
+        [REPORT_FIELDS.kind]: kind,
+        [REPORT_FIELDS.where]: where.detail,
+        [REPORT_FIELDS.text]: description,
+        [REPORT_FIELDS.device]: `${location.host || '本機檔案'}｜${innerWidth}×${innerHeight}｜${navigator.userAgent}`,
+      };
+      $('report-error').hidden = true;
+      try {
+        // Google 表單不回 CORS 標頭，只能用 no-cors 送：送得出去就算成功，看不到表單的回覆
+        await fetch(`${REPORT_FORM}/formResponse`, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(fields) });
+      } catch {
+        // 小朋友打的字不放進網址（會留在瀏覽紀錄），到表單上再打一次
+        const link = new URL(`${REPORT_FORM}/viewform`);
+        link.searchParams.set('usp', 'pp_url');
+        Object.entries(fields).forEach(([key, value]) => {
+          if (key !== REPORT_FIELDS.text) link.searchParams.set(key, value);
+        });
+        $('report-link').href = link.href;
+        $('report-error').hidden = false;
+        $('report-error').scrollIntoView({ block: 'nearest' });
+        button.disabled = false;
+        return;
+      }
+      track('report_send', { what: reportKind.dataset.kind });
     }
-    track('report_send', { what: reportKind.dataset.kind });
     if (speaking === reportReader) stopSpeaking();
     sound.play('stamp');
     $('report-form').hidden = true;
@@ -3453,7 +3481,6 @@ function start(hotData = {}, ownsStore = false) {
     if (opened('go') && !introduced.includes('go')) introduceIslands(0);
   }
   tallied();
-  $('report-open').hidden = PREVIEW;
   initWeatherControls({ $, scene, closeCards, preview: PREVIEW, storeKey: STORE_KEY + ':weather-city' });
   // 有暗號就先對一次雲端；有名字還沒有暗號（連不上或舊版取的名字）就補開一張
   if (profile.cloud.code) syncNow({ force: true });
