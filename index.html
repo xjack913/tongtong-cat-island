@@ -279,9 +279,9 @@
   .designer__name { display: flex; align-items: center; gap: 8px; font-size: 18px; color: var(--ink-deep); }
   .designer__name svg { width: 40px; height: 40px; color: var(--ink); }
   .designer p { font-size: 15px; color: var(--text-2); }
-  .designer figure { margin: 4px 0 0; }
-  .designer img { display: block; width: 100%; height: auto; border-radius: 14px; border: 2px solid var(--line); }
-  .designer figcaption { margin-top: 4px; font-size: 13px; color: var(--text-2); }
+  .island-sketch { margin: 12px 0 0; }
+  .island-sketch img { display: block; width: 100%; height: auto; box-sizing: border-box; border-radius: 14px; border: 2px solid var(--line); }
+  .island-sketch figcaption { margin-top: 6px; font-size: 15px; color: var(--text-2); }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chip {
@@ -998,6 +998,10 @@
       </div>
       <button class="card__close" type="button" data-close aria-label="關閉">×</button>
     </div>
+    <figure class="island-sketch">
+      <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島：有三座跳臺、表演區和魚池，島與島之間用木板橋連起來。" width="1200" height="786" loading="lazy">
+      <figcaption id="story-sketch-credit">島的設計師是小學生桐桐。這是她畫的第二版設計圖。</figcaption>
+    </figure>
     <div class="story" id="story-text">
       <p>有些家貓被丟掉以後，變成了流浪貓。很愛貓的桐桐，想給牠們一個家。</p>
       <p>現在你是這座島的島主，可是島上還沒有貓。到右下角的貓貓領養島，找假扮成貓的人領養第一批貓貓吧！</p>
@@ -1020,6 +1024,10 @@
       </div>
       <button class="card__close" type="button" data-close aria-label="關閉">×</button>
     </div>
+    <figure class="island-sketch">
+      <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島設計圖：中間是有「桐」字招牌的房子，周圍有三座跳臺、有階梯舞臺的表演區、畫滿小紙箱的多多紙箱區、有書桌的日記區、有魚池的合體公園、兩座公園和 1、2、3 名的頒獎臺，用木板橋連起來，到處都是貓。" width="1200" height="786" loading="lazy">
+      <figcaption>島的設計師是小學生桐桐。這是她畫的第二版設計圖。</figcaption>
+    </figure>
     <section class="story-box" aria-labelledby="story-box-title">
       <p class="story-box__title" id="story-box-title">島的故事</p>
       <p>這是一座桐桐貓貓群島。來到這裡，你就是<span id="help-who">這座島的島主</span>，貓貓都是你的島民。可以在不同的島上做不同的事，自由探險。</p>
@@ -1056,12 +1064,7 @@
         島的設計師：桐桐
       </p>
       <p>這座島照桐桐畫的設計圖做，島的形狀、位置和木板橋，都跟她畫的一樣。她後來又一直畫新的島、寫新的規則。島上的樹是開白花的油桐樹。</p>
-      <p data-hide="track">等所有的島都蓋好，就看得到桐桐畫的設計圖喔！</p>
       <p data-need="track">桐桐畫的第一張設計圖有十一座島、二十座木板橋。第二次她又加了表演區、多多紙箱區、日記區、合體公園，還有貓貓教練；後來又說要一座學習數學島，放在高階跳臺上面；再後來又畫了一張跑步田徑場島，有七條跑道和一大片草場；又寫了一張島主的電、小魚金幣和貓貓商店的規則，還畫了商店和店員。最新的一張，畫的是貓貓領養島和貓貓考試島。</p>
-      <figure data-need="track">
-        <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島設計圖：中間是有「桐」字招牌的房子，周圍有三座跳臺、有階梯舞臺的表演區、畫滿小紙箱的多多紙箱區、有書桌的日記區、有魚池的合體公園、兩座公園和 1、2、3 名的頒獎臺，用木板橋連起來，到處都是貓。" width="1200" height="786" loading="lazy">
-        <figcaption>桐桐畫的設計圖（第二版）</figcaption>
-      </figure>
     </section>
   </article>
 
