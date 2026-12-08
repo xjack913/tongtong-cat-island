@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { readMatch } from '../go-match.js';
-import { applyRemote, award, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile } from '../profile.js';
+import { applyRemote, award, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile } from '../profile.js';
 
 const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
 const oldKey = 'tong-cat-island-v1';
@@ -14,6 +14,7 @@ const nextCode = 'H8TR6NZ5';
 const round = { id: 'save-test-round', cat: 0, moves: [0, 2] };
 const today = '2026-12-01';
 const cloudOK = { status: 200, body: { others: sanitizeDeviceData({ adopted: [0] }, 8) } };
+const targetOK = { status: 200, body: { ...cloudOK.body, mine: sanitizeDeviceData(null, 8) } };
 
 function section(first, next) {
   const start = app.indexOf(first);
@@ -61,7 +62,7 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
     homework: [], newsLog: [], atHome: false, sleepAt: 0, bridgeSeen: true,
     stored: {}, starter: null, pending: null, offer: null, introduced: [],
     profileEditing: false, cardAction: null, cats: Array(8),
-    crypto: webcrypto, TextEncoder, readMatch, applyRemote, award, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile,
+    crypto: webcrypto, TextEncoder, readMatch, applyRemote, award, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile,
     CLOUD_API: 'https://mock.invalid', SYNC_DELAY: 20000,
     $: panel, zhuyin: (value) => value, dayKey: () => today, owned: () => [0],
     setTimeout() {}, clearTimeout() {}, applyName() {}, renderWallet() {}, announceBadges() {},
@@ -122,6 +123,7 @@ test('switching waits for the in-flight sync and sends the latest original-card 
     first.promise,
     cloudOK,
     () => { flushing.resolve(); return flush.promise; },
+    targetOK,
     cloudOK,
   ] });
   go.save();
@@ -143,19 +145,25 @@ test('switching waits for the in-flight sync and sends the latest original-card 
   assert.equal(Object.keys(local().goParked).length, 1);
   assert.equal(JSON.stringify(local().goParked).includes(oldCode), false);
   assert.equal(calls[3].code, nextCode);
+  assert.deepEqual(calls[3].data, {});
 });
 
 test('switching back resumes the original game without carrying the other wallet across', async () => {
-  const oldCard = { status: 200, body: { others: sanitizeDeviceData({
+  const oldCard = { status: 200, body: { ...cloudOK.body, mine: sanitizeDeviceData({
     adopted: [0], counts: { coinsIn: 15, powerOut: 5 },
   }, 8) } };
-  const { go, local, calls } = harness({ replies: [cloudOK, cloudOK, cloudOK, oldCard, cloudOK, oldCard] });
+  const { go, local, calls, legacy } = harness({ replies: [
+    cloudOK, cloudOK, targetOK, cloudOK,
+    cloudOK, cloudOK, oldCard, cloudOK,
+  ] });
   await go.restoreCard(nextCode);
   // The normal post-switch write can still be completing when a second switch starts.
   await go.restoreCard(oldCode);
   assert.equal(local().profile.cloud.code, oldCode);
-  assert.equal(local().profile.remote.counts.coinsIn, 15);
+  assert.equal(local().profile.counts.coinsIn, 15);
+  assert.equal(local().profile.remote.counts.coinsIn, 0);
   assert.equal(calls[5].data.counts.coinsIn, 0);
+  assert.deepEqual(new Set(calls.map((call) => call.deviceId)), new Set([legacy.profile.cloud.deviceId]));
   assert.deepEqual(local().goMatch, round);
   assert.deepEqual(local().goParked, {});
 });
@@ -169,6 +177,7 @@ test('a successful but stale cloud write is followed by a write with the changed
       return cloudOK;
     },
     cloudOK,
+    targetOK,
     cloudOK,
   ] });
   await go.restoreCard(nextCode);
@@ -193,7 +202,7 @@ test('a late lookup after cancellation cannot switch the card', async () => {
 });
 
 test('a storage failure while committing a switch leaves the original card and active game intact', async () => {
-  const { go, data, local, calls, panel } = harness({ replies: [cloudOK, cloudOK] });
+  const { go, data, local, calls, panel } = harness({ replies: [cloudOK, cloudOK, targetOK] });
   go.save();
   const persist = data.set.bind(data);
   data.set = (key, value) => {
@@ -205,7 +214,30 @@ test('a storage failure while committing a switch leaves the original card and a
   assert.deepEqual(local().goMatch, round);
   assert.equal(go.getMatch().id, round.id);
   assert.match(panel('cloud-error').textContent, /存不下/);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
+});
+
+test('a full target card leaves the original identity, game and wallet on this device', async () => {
+  const full = { status: 409, body: { error: 'too many devices' } };
+  const { go, local, calls, panel } = harness({ replies: [cloudOK, cloudOK, full] });
+  go.save();
+  await go.restoreCard(nextCode);
+  assert.equal(local().profile.cloud.code, oldCode);
+  assert.equal(local().profile.counts.coinsIn, 15);
+  assert.deepEqual(local().goMatch, round);
+  assert.match(panel('cloud-error').textContent, /裝置名額已滿/);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[2].data, {});
+});
+
+test('a legacy cloud response cannot confirm a destination card', async () => {
+  const { go, local, calls, panel } = harness({ replies: [cloudOK, cloudOK, cloudOK] });
+  go.save();
+  await go.restoreCard(nextCode);
+  assert.equal(local().profile.cloud.code, oldCode);
+  assert.deepEqual(local().goMatch, round);
+  assert.match(panel('cloud-error').textContent, /新卡還沒存好/);
+  assert.equal(calls.length, 3);
 });
 
 test('creating a card and restoring another cannot change identity at the same time', async () => {
