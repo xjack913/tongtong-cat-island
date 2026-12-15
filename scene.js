@@ -1,9 +1,10 @@
-// 桐桐貓貓島 3D 場景：十一座島的形狀、位置和二十座木板橋照桐桐的兩張草稿描，學習數學島是她後來說要加的，跑步田徑場島是她另外畫的。
-// 50 隻 Q 版貓在島上散步、排隊上跳臺比跳高、上表演區表演、在跑道上賽跑、躲紙箱、寫日記、寫數學作業、去公園休息、回貓貓之家睡覺；
-// 玩家是島主，從島主之家出發，可以在島上走來走去、跟貓聊天、一起玩設施。
-// 這一輪跳最高的三隻會走上排行榜島的頒獎臺。兩腳走路、綁頭帶的貓貓教練會去找晃來晃去的貓，叫牠去跳臺跳；
-// 戴眼鏡的貓貓老師站在學習數學島的黑板前，桐桐改錯作業時會提醒她。
-// 島上的樹是開白花的油桐樹（桐桐的「桐」）。所有文字一律走 textContent。
+// 依桐桐的手稿保留群島、路網與互動。場景負責關節動畫和邏輯，外觀由共用模型建構。
+import { buildCatModel, animateClay, addHeadband, addGlasses } from './clay.js';
+import { cottage, signPost, petBed, scratch } from './cottages.js';
+import { batchSite, softBox } from './art-mesh.js';
+import { tung, finishGround, finishPlanks, forestLight, cliffMaterial, siteFloor, fieldMaterials } from './forest.js';
+import { makeBench, makeBox, makeFish, makeFlag, makeYarn, makeCushion, makeBowl, makeDesk, makeLamp, makeFood,
+  shopDetails, goDetails, jumpDetails, medalDetails, pondFlowers, diaryDetails, classDetails, trackDetails, stageDetails } from './props.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -11,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLANDS, BRIDGES, LEVELS, UNLOCK, needBadge, PAPER_ICON, SKETCH, PERFECT, TRICKS, TRICK_KEYS, TRACK, fromSketch, meterAt, peakHeight, toCm, autoPower, maxCm, mulberry32, laneRadius, trackOuter, insideTrack, trackPoint } from './logic.js';
 import { buildHuman, animateHuman, disposeModel } from './avatar.js';
 import { BOARD_SIZE, STAR_POINTS } from './go-rules.js';
+import { mapLabels } from './map-labels.js';
 import { createWeatherScene } from './weather-scene.js';
 
 const TAU = Math.PI * 2;
@@ -27,15 +29,15 @@ const FONT = '"Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif';
 const NUM_FONT = '"Fredoka", "Huninn", "Arial Rounded MT Bold", Arial, sans-serif';
 
 const C = {
-  grass: 0xa8db8a, cliff: 0xead0a6, cliffDark: 0xddbb8e, sand: 0xf7e8c6, halo: 0xb9ebe9,
-  path: 0xf6eddc, plank: 0xd09c63, plankDark: 0xa7794b, wood: 0xc28c58, woodDark: 0x8d6441,
+  grass: 0xa8db8a, sand: 0xf7e8c6,
+  path: 0xf6eddc, plank: 0xd09c63, plankDark: 0xa7794b, wood: 0xc9894c, woodDark: 0x7c4829,
   white: 0xffffff, cream: 0xfff7e6, ink: 0x3e4bb8, sun: 0xffc93c, gold: 0xf2b200, silver: 0xb7c0cc, bronze: 0xcc8448,
-  leafA: 0x7cc46c, leafB: 0x68b65f, leafC: 0x8fd07a, blossom: 0xfffdf4, trunk: 0x8a6446,
-  box: 0xdcb27b, boxDark: 0xc39a63, water: 0x8ad6dc, pond: 0x55bccb, roof: 0x5c6ad6, wall: 0xfff9ea, door: 0x8a5f3c,
-  glass: 0xbfe6f5, pink: 0xffa8ba, sky: 0x9ec9ff, lemon: 0xffe08a, koi: 0xff8a3d, lily: 0x6fbf6a, stone: 0xd9d4ca,
-  stage: 0xf3d29b, stageEdge: 0xd9a95e, curtain: 0xe8466e, curtainDark: 0xb8304f, floor: 0xe9c48f, floorDark: 0xc9a06a,
-  paper: 0xfffdf6, rug: 0xbfc8ff, headband: 0xe8466e, kibble: 0xb7834b, waterBowl: 0x7fc6e8,
-  track: 0xd8694e, infield: 0x97d27c,
+  trunk: 0x8a6446,
+  water: 0x8ad6dc, pond: 0x399fb7,
+  pink: 0xffa8ba, lemon: 0xffe08a, lily: 0x6fbf6a, stone: 0xd9d4ca,
+  stage: 0xf3d29b, stageEdge: 0xd9a95e, curtain: 0xcd3158, curtainDark: 0x94203f, floor: 0xe9c48f, floorDark: 0xc9a06a,
+  paper: 0xfffdf6, rug: 0xbfc8ff, kibble: 0xb7834b, waterBowl: 0x7fc6e8,
+  track: 0xc4533f, infield: 0x93bb56,
 };
 
 // 三座跳臺的場地：laneZ 是跑道在島上的南北位置，run 是樓梯水平長度，D 是從跳板尖到軟墊的距離，R 是軟墊半徑
@@ -77,10 +79,10 @@ POSES.write = { ...POSES.sit, hp: 0.75 };
 
 const matCache = new Map();
 function mat(color, extra) {
-  if (extra) return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.9, metalness: 0, flatShading: true }, extra));
+  if (extra) return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.9, metalness: 0, flatShading: false }, extra));
   let material = matCache.get(color);
   if (!material) {
-    material = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, flatShading: true });
+    material = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, flatShading: false });
     matCache.set(color, material);
   }
   return material;
@@ -256,288 +258,6 @@ function drawStamp(ctx, cx, cy, size, ink) {
   ctx.restore();
 }
 
-// ---------- 貓的模型：每個部位上色後合併，一隻貓只有 10 個網格 ----------
-const CAT_GEO = {
-  body: new THREE.CapsuleGeometry(0.115, 0.2, 6, 14),
-  head: new THREE.SphereGeometry(0.125, 20, 16),
-  ear: new THREE.ConeGeometry(0.05, 0.1, 4),
-  earInner: new THREE.ConeGeometry(0.03, 0.066, 4),
-  eye: new THREE.SphereGeometry(0.024, 12, 10),
-  shine: new THREE.SphereGeometry(0.008, 6, 5),
-  nose: new THREE.SphereGeometry(0.014, 8, 6),
-  cheek: new THREE.SphereGeometry(0.036, 12, 10),
-  patch: new THREE.SphereGeometry(0.08, 12, 10),
-  stripe: new THREE.TorusGeometry(0.117, 0.013, 6, 18, Math.PI),
-  leg: new THREE.CapsuleGeometry(0.036, 0.09, 4, 8),
-  paw: new THREE.SphereGeometry(0.042, 10, 8),
-  tail: new THREE.CapsuleGeometry(0.028, 0.08, 4, 8),
-  crownBand: new THREE.CylinderGeometry(0.062, 0.066, 0.045, 12, 1, true),
-  crownSpike: new THREE.ConeGeometry(0.018, 0.05, 4),
-};
-const CAT_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
-const CAT_MATERIAL_DOUBLE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide });
-
-function part(geometry, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
-  const g = geometry.clone();
-  g.applyMatrix4(new THREE.Matrix4().compose(
-    new THREE.Vector3(...pos),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
-    new THREE.Vector3(...scale),
-  ));
-  const c = new THREE.Color(color);
-  const count = g.attributes.position.count;
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    colors[i * 3] = c.r;
-    colors[i * 3 + 1] = c.g;
-    colors[i * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return g;
-}
-
-function buildCatModel(cat) {
-  const coat = cat.coat;
-  const body = coat.body;
-  const head = coat.head || body;
-  const ear = coat.ear || head;
-  const legs = coat.legs || body;
-  const paws = coat.paws || legs;
-  const tail = coat.tail || body;
-  const muzzle = coat.muzzle || head;
-  const eyeL = coat.eye || '#2B2730';
-  const eyeR = coat.eyeRight || eyeL;
-  const ch = cat.chubby;
-
-  const root = new THREE.Group();
-  const spin = put(root, new THREE.Group(), 0, 0.2, 0);
-  const rig = put(spin, new THREE.Group(), 0, RIG_Y, RIG_Z);
-  // 以貓腳底為原點的座標，換成 rig（後腿根）的座標
-  const at = (x, y, z) => [x, y - 0.2 - RIG_Y, z - RIG_Z];
-
-  const bodyParts = [part(CAT_GEO.body, body, [0, 0, 0], [Math.PI / 2, 0, 0])];
-  if (coat.chest) bodyParts.push(part(CAT_GEO.patch, coat.chest, [0, -0.035, 0.12], [0, 0, 0], [0.95, 0.9, 0.75]));
-  if (coat.stripe) [-0.085, 0, 0.085].forEach((z) => bodyParts.push(part(CAT_GEO.stripe, coat.stripe, [0, 0, z])));
-  if (coat.patches) {
-    [[0.05, 0.072, -0.06], [-0.055, 0.07, 0.07], [0.0, 0.082, 0.0]].forEach((p, i) => {
-      if (coat.patches[i]) bodyParts.push(part(CAT_GEO.patch, coat.patches[i], p, [0, i, 0], [1, 0.5, 1.15]));
-    });
-  }
-  const bodyGeo = mergeGeometries(bodyParts, false);
-  bodyGeo.scale(ch, 1 + (ch - 1) * 0.55, 1);
-  const bodyMesh = put(rig, makeMesh(bodyGeo, CAT_MATERIAL, true, false), ...at(0, 0.2, 0));
-
-  const headPivot = put(rig, new THREE.Group(), ...at(0, 0.31, 0.19));
-  const headParts = [part(CAT_GEO.head, head, [0, 0, 0], [0, 0, 0], [1.1, 0.95, 1])];
-  if (coat.headPatch) headParts.push(part(CAT_GEO.patch, coat.headPatch, [0.03, 0.078, -0.01], [0, 0, 0], [1, 0.5, 1]));
-  if (coat.mask) headParts.push(part(CAT_GEO.patch, coat.mask, [0, -0.03, 0.06], [0, 0, 0], [1.15, 0.95, 0.8]));
-  [-1, 1].forEach((s) => {
-    headParts.push(part(CAT_GEO.ear, ear, [s * 0.072, 0.1, -0.005], [-0.12, Math.PI / 4, -s * 0.32]));
-    headParts.push(part(CAT_GEO.earInner, coat.mask ? '#C9908F' : '#F4A7B4', [s * 0.07, 0.094, 0.014], [-0.12, Math.PI / 4, -s * 0.32], [1, 1, 0.55]));
-    headParts.push(part(CAT_GEO.cheek, muzzle, [s * 0.03, -0.045, 0.098], [0, 0, 0], [1, 0.85, 0.9]));
-  });
-  headParts.push(part(CAT_GEO.nose, '#F08497', [0, -0.022, 0.127], [0, 0, 0], [1.25, 0.8, 0.8]));
-  const headMesh = put(headPivot, makeMesh(mergeGeometries(headParts, false), CAT_MATERIAL, true, false), 0, 0.04, 0.03);
-
-  const eyeParts = [];
-  [[-1, eyeL], [1, eyeR]].forEach(([s, color]) => {
-    eyeParts.push(part(CAT_GEO.eye, color, [s * 0.05, 0, 0], [0, 0, 0], [1, 1.15, 0.6]));
-    if (color !== '#2B2730') eyeParts.push(part(CAT_GEO.eye, '#1F1B22', [s * 0.05, 0, 0.006], [0, 0, 0], [0.45, 0.95, 0.5]));
-    eyeParts.push(part(CAT_GEO.shine, '#FFFFFF', [s * 0.05 + 0.008, 0.011, 0.014]));
-  });
-  const eyes = put(headPivot, makeMesh(mergeGeometries(eyeParts, false), CAT_MATERIAL, false, false), 0, 0.055, 0.138);
-
-  const legGeo = mergeGeometries([
-    part(CAT_GEO.leg, legs, [0, -0.08, 0]),
-    part(CAT_GEO.paw, paws, [0, -0.14, 0.012], [0, 0, 0], [1, 0.7, 1.15]),
-  ], false);
-  const legPivots = [[-1, 0.11], [1, 0.11], [-1, -0.11], [1, -0.11]].map(([s, z]) => {
-    const pivot = put(rig, new THREE.Group(), ...at(s * 0.065 * ch, 0.17, z));
-    put(pivot, makeMesh(legGeo, CAT_MATERIAL, false, false));
-    return pivot;
-  });
-
-  const tailGeo = mergeGeometries([part(CAT_GEO.tail, tail, [0, 0.05, 0])], false);
-  const tailTipGeo = mergeGeometries([part(CAT_GEO.tail, coat.tailTip || tail, [0, 0.05, 0], [0, 0, 0], [0.82, 1, 0.82])], false);
-  const tailRoot = put(rig, new THREE.Group(), ...at(0, 0.25, -0.2));
-  put(tailRoot, makeMesh(tailGeo, CAT_MATERIAL, false, false));
-  const tail2 = put(tailRoot, new THREE.Group(), 0, 0.1, 0);
-  put(tail2, makeMesh(tailGeo, CAT_MATERIAL, false, false)).scale.set(0.9, 1, 0.9);
-  const tail3 = put(tail2, new THREE.Group(), 0, 0.1, 0);
-  put(tail3, makeMesh(tailTipGeo, CAT_MATERIAL, false, false));
-
-  // 這一輪的冠軍會戴金色小皇冠
-  const crownParts = [part(CAT_GEO.crownBand, '#F2B200')];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TAU;
-    crownParts.push(part(CAT_GEO.crownSpike, '#F2B200', [Math.cos(a) * 0.055, 0.045, Math.sin(a) * 0.055]));
-  }
-  crownParts.push(part(CAT_GEO.shine, '#E85D5D', [0, 0.01, 0.066], [0, 0, 0], [1.6, 1.6, 1]));
-  const crown = put(headPivot, makeMesh(mergeGeometries(crownParts, false), CAT_MATERIAL_DOUBLE, false, false), 0, 0.165, 0.01);
-  crown.rotation.x = -0.15;
-  crown.visible = false;
-
-  root.scale.setScalar(cat.size);
-  const pick = { type: 'cat', index: cat.index };
-  bodyMesh.userData.pick = pick;
-  headMesh.userData.pick = pick;
-  return { root, spin, rig, head: headPivot, eyes, legs: legPivots, tail: [tailRoot, tail2, tail3], crown, pickables: [bodyMesh, headMesh] };
-}
-
-// ---------- 小道具 ----------
-function makeTree(random, scale = 1) {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.CylinderGeometry(0.05, 0.075, 0.5, 6), mat(C.trunk)), 0, 0.25, 0);
-  const blobs = [];
-  const flowers = [];
-  [[0, 0.72, 0, 0.34], [0.2, 0.62, 0.08, 0.26], [-0.18, 0.64, -0.06, 0.25], [0.02, 0.92, -0.04, 0.22]].forEach(([x, y, z, r]) => {
-    const g = new THREE.IcosahedronGeometry(r, 0);
-    g.translate(x, y, z);
-    blobs.push(g);
-    for (let i = 0; i < 3; i++) {
-      const a = random() * TAU;
-      const b = random() * Math.PI * 0.5;
-      const f = new THREE.IcosahedronGeometry(0.055 + random() * 0.025, 0);
-      f.translate(x + Math.cos(a) * Math.cos(b) * r, y + Math.sin(b) * r, z + Math.sin(a) * Math.cos(b) * r);
-      flowers.push(f);
-    }
-  });
-  put(group, makeMesh(mergeGeometries(blobs, false), mat([C.leafA, C.leafB, C.leafC][Math.floor(random() * 3)])));
-  put(group, makeMesh(mergeGeometries(flowers, false), mat(C.blossom), false, false));
-  group.scale.setScalar(scale);
-  return group;
-}
-
-function makeBench(width = 0.9) {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.BoxGeometry(width, 0.05, 0.3), mat(C.wood)), 0, 0.25, 0);
-  put(group, makeMesh(new THREE.BoxGeometry(width, 0.15, 0.04), mat(C.wood)), 0, 0.38, -0.14);
-  [-1, 1].forEach((s) => put(group, makeMesh(new THREE.BoxGeometry(0.05, 0.25, 0.26), mat(C.woodDark)), s * (width / 2 - 0.08), 0.125, 0));
-  return group;
-}
-
-function makeFlag(color, height = 1.0) {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.CylinderGeometry(0.018, 0.018, height, 6), mat(C.woodDark)), 0, height / 2, 0);
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.lineTo(0.36, -0.1);
-  shape.lineTo(0, -0.22);
-  const flag = put(group, makeMesh(new THREE.ShapeGeometry(shape), mat(color, { side: THREE.DoubleSide })), 0.01, height - 0.02, 0);
-  group.userData.flag = flag;
-  return group;
-}
-
-function makeBox() {
-  const group = new THREE.Group();
-  const s = 0.46;
-  const h = 0.3;
-  put(group, makeMesh(new THREE.BoxGeometry(s, 0.02, s), mat(C.boxDark)), 0, 0.01, 0);
-  put(group, makeMesh(new THREE.BoxGeometry(s, h, 0.025), mat(C.box)), 0, h / 2, s / 2);
-  put(group, makeMesh(new THREE.BoxGeometry(s, h, 0.025), mat(C.box)), 0, h / 2, -s / 2);
-  put(group, makeMesh(new THREE.BoxGeometry(0.025, h, s), mat(C.box)), s / 2, h / 2, 0);
-  put(group, makeMesh(new THREE.BoxGeometry(0.025, h, s), mat(C.box)), -s / 2, h / 2, 0);
-  const flapA = put(group, makeMesh(new THREE.BoxGeometry(s, 0.02, 0.2), mat(C.boxDark)), 0, h + 0.07, -s / 2 - 0.07);
-  flapA.rotation.x = -0.9;
-  const flapB = put(group, makeMesh(new THREE.BoxGeometry(0.2, 0.02, s), mat(C.boxDark)), s / 2 + 0.07, h + 0.07, 0);
-  flapB.rotation.z = -0.9;
-  return group;
-}
-
-function makeBed(color) {
-  const group = new THREE.Group();
-  const ring = put(group, makeMesh(new THREE.TorusGeometry(0.27, 0.09, 8, 20), mat(color, { flatShading: false })), 0, 0.08, 0);
-  ring.rotation.x = Math.PI / 2;
-  put(group, makeMesh(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 20), mat(lighten(color, 0.45))), 0, 0.04, 0);
-  return group;
-}
-
-function makeBowl(fill) {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.CylinderGeometry(0.13, 0.1, 0.07, 14), mat(C.white)), 0, 0.035, 0);
-  put(group, makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 14), mat(fill), false), 0, 0.065, 0);
-  return group;
-}
-
-function makeYarn(color) {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.SphereGeometry(0.13, 12, 10), mat(color, { flatShading: false })), 0, 0.13, 0);
-  [0, 1.2, 2.2].forEach((r) => {
-    const wrap = put(group, makeMesh(new THREE.TorusGeometry(0.13, 0.012, 6, 20), mat(lighten(color, 0.35)), false), 0, 0.13, 0);
-    wrap.rotation.set(r, r * 0.7, 0);
-  });
-  return group;
-}
-
-function makeFish(color) {
-  const geo = mergeGeometries([
-    part(new THREE.CapsuleGeometry(0.06, 0.12, 4, 8), color, [0, 0, 0], [Math.PI / 2, 0, 0], [0.7, 1, 1]),
-    part(new THREE.ConeGeometry(0.06, 0.1, 4), color, [0, 0, -0.14], [-Math.PI / 2, 0, 0], [1, 1, 0.4]),
-    part(CAT_GEO.shine, '#1F1B22', [0.035, 0.015, 0.08]),
-    part(CAT_GEO.shine, '#1F1B22', [-0.035, 0.015, 0.08]),
-  ], false);
-  return makeMesh(geo, CAT_MATERIAL, false, false);
-}
-
-// 貓貓教練的頭帶：繞額頭一圈，後腦勺打結垂兩條帶子
-function addHeadband(model) {
-  const parts = [
-    part(new THREE.TorusGeometry(0.122, 0.02, 6, 24), '#E8466E', [0, 0, 0], [Math.PI / 2, 0, 0], [1.1, 1, 1]),
-    part(new THREE.TorusGeometry(0.124, 0.008, 4, 24), '#FFFFFF', [0, 0.004, 0], [Math.PI / 2, 0, 0], [1.1, 1, 1]),
-  ];
-  [-1, 1].forEach((s) => parts.push(part(new THREE.BoxGeometry(0.032, 0.12, 0.014), '#E8466E', [s * 0.035, -0.055, -0.13], [0.45, 0, s * 0.4])));
-  const band = put(model.head, makeMesh(mergeGeometries(parts, false), CAT_MATERIAL, false, false), 0, 0.09, 0.03);
-  band.rotation.x = -0.2;
-}
-
-// 貓貓老師：圓眼鏡，右手拿一根教鞭
-function addGlasses(model) {
-  const ink = '#2B2730';
-  const parts = [part(new THREE.BoxGeometry(0.03, 0.006, 0.006), ink, [0, 0.006, 0])];
-  [-1, 1].forEach((s) => {
-    parts.push(part(new THREE.TorusGeometry(0.036, 0.007, 6, 18), ink, [s * 0.05, 0, 0]));
-    parts.push(part(new THREE.BoxGeometry(0.006, 0.006, 0.1), ink, [s * 0.087, 0.004, -0.05]));
-  });
-  put(model.head, makeMesh(mergeGeometries(parts, false), CAT_MATERIAL, false, false), 0, 0.055, 0.152);
-  const stick = mergeGeometries([
-    part(new THREE.CylinderGeometry(0.008, 0.011, 0.3, 6), '#8D6441', [0, -0.3, 0.02]),
-    part(new THREE.SphereGeometry(0.015, 8, 6), '#FFFFFF', [0, -0.45, 0.02]),
-  ], false);
-  put(model.legs[1], makeMesh(stick, CAT_MATERIAL, false, false));
-}
-
-function makeCushion(color) {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.CylinderGeometry(0.2, 0.22, 0.08, 16), mat(color, { flatShading: false })), 0, 0.04, 0);
-  put(group, makeMesh(new THREE.SphereGeometry(0.03, 8, 6), mat(lighten(color, 0.4)), false), 0, 0.085, 0);
-  return group;
-}
-
-// 日記區的小書桌：桌上攤開一本日記和一支鉛筆
-function makeDesk() {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.BoxGeometry(0.56, 0.04, 0.36), mat(C.wood)), 0, 0.26, 0);
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => put(group, makeMesh(new THREE.BoxGeometry(0.04, 0.24, 0.04), mat(C.woodDark)), sx * 0.24, 0.12, sz * 0.14));
-  [-1, 1].forEach((s) => {
-    const page = put(group, makeMesh(new THREE.BoxGeometry(0.17, 0.012, 0.22), mat(C.paper)), s * 0.088, 0.29, 0.02);
-    page.rotation.z = -s * 0.08;
-  });
-  put(group, makeMesh(new THREE.BoxGeometry(0.36, 0.008, 0.24), mat(C.ink)), 0, 0.282, 0.02);
-  const pencil = put(group, makeMesh(new THREE.CylinderGeometry(0.009, 0.009, 0.16, 6), mat(C.sun), false), 0.2, 0.295, 0.06);
-  pencil.rotation.set(Math.PI / 2, 0, 0.5);
-  return group;
-}
-
-// 草稿上日記區那顆圓圓的燈
-function makeLamp() {
-  const group = new THREE.Group();
-  put(group, makeMesh(new THREE.CylinderGeometry(0.16, 0.18, 0.05, 12), mat(C.woodDark)), 0, 0.025, 0);
-  put(group, makeMesh(new THREE.CylinderGeometry(0.025, 0.025, 1.25, 8), mat(C.woodDark)), 0, 0.65, 0);
-  put(group, makeMesh(new THREE.SphereGeometry(0.2, 16, 12), mat(C.lemon, { flatShading: false, emissive: 0xffd36b, emissiveIntensity: 0.6 }), false), 0, 1.32, 0);
-  put(group, makeMesh(new THREE.TorusGeometry(0.2, 0.025, 6, 20), mat(C.white)), 0, 1.32, 0).rotation.x = Math.PI / 2;
-  return group;
-}
-
 // present：一開始就在島上的貓（編號）；沒給就是全部的貓都在。其他的貓要等 arrive() 才會出現
 // open：一開始就開放的島（id）；沒給就是全部都開
 export function createScene(container, { cats: catData, present = null, open = null, hooks = {}, reducedMotion = false, seed = 7 }) {
@@ -665,17 +385,16 @@ export function createScene(container, { cats: catData, present = null, open = n
     const { local, group, index } = island;
     const pick = { type: 'island', id: island.id };
     const bevel = 0.07;
-    // 草地每座島各用一份材質：還沒開放的島要變灰
+    // 各島保留獨立的地面，未開放時在上面覆蓋工地。
     island.grass = mat(C.grass, {});
     const body = makeMesh(new THREE.ExtrudeGeometry(shapeOf(local), { depth: TOP - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: 0.1, bevelSegments: 2 }),
-      [island.grass, mat(index % 2 ? C.cliff : C.cliffDark)]);
+      [island.grass, cliffMaterial(index)]);
     body.rotation.x = -Math.PI / 2;
     body.position.y = bevel;
-    const beach = makeMesh(new THREE.ExtrudeGeometry(shapeOf(scalePts(local, 1.08)), { depth: 0.32, bevelEnabled: false }), mat(C.sand), false, true);
+    const beach = makeMesh(new THREE.ExtrudeGeometry(shapeOf(scalePts(local, 1.08)), { depth: 0.27, bevelThickness: 0.045, bevelSize: 0.055, bevelSegments: 2 }), mat(C.sand), false, true);
     beach.rotation.x = -Math.PI / 2;
     beach.position.y = -0.02;
-    const halo = flatMesh(shapeOf(scalePts(local, 1.3)), C.halo, 0.012 + index * 0.002, { transparent: true, opacity: 0.7, depthWrite: false, flatShading: false });
-    group.add(body, beach, halo);
+    group.add(body, beach);
     body.userData.pick = pick;
     beach.userData.pick = pick;
     pickables.push(body, beach);
@@ -780,7 +499,10 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   function addTreeAt(island, x, z, scale) {
-    const tree = makeTree(island.random, scale);
+    // 舊模型四團葉子各有三朵花，每朵消耗三個亂數，最後選一次顏色。
+    // 保留這段序列，才不會改變下一棵樹、路邊花及碰撞物的位置。
+    for (let i = 0; i < 37; i++) island.random();
+    const tree = tung(scale);
     tree.position.set(x, TOP, z);
     tree.rotation.y = island.random() * TAU;
     island.group.add(tree);
@@ -801,10 +523,10 @@ export function createScene(container, { cats: catData, present = null, open = n
     stall.position.set(0, TOP, sz);
     g.add(stall);
     // 櫃檯和後面的架子
-    put(stall, makeMesh(new THREE.BoxGeometry(2.3, 0.56, 0.5), mat(C.wood)), 0, 0.28, 0.42);
-    put(stall, makeMesh(new THREE.BoxGeometry(2.42, 0.06, 0.62), mat(C.cream)), 0, 0.59, 0.42);
-    put(stall, makeMesh(new THREE.BoxGeometry(2.3, 1.5, 0.08), mat(0xfff2d8)), 0, 0.75, -0.62);
-    put(stall, makeMesh(new THREE.BoxGeometry(2.1, 0.05, 0.22), mat(C.woodDark)), 0, 1.02, -0.5);
+    put(stall, makeMesh(softBox(2.3, 0.56, 0.5), mat(C.wood)), 0, 0.28, 0.42);
+    put(stall, makeMesh(softBox(2.42, 0.06, 0.62), mat(C.cream)), 0, 0.59, 0.42);
+    put(stall, makeMesh(softBox(2.3, 1.5, 0.08), mat(0xfff2d8)), 0, 0.75, -0.62);
+    put(stall, makeMesh(softBox(2.1, 0.05, 0.22), mat(C.woodDark)), 0, 1.02, -0.5);
     // 四根柱子撐著紅白條紋的遮陽棚
     [[-1.2, -0.62], [1.2, -0.62], [-1.2, 0.68], [1.2, 0.68]].forEach(([x, z]) => {
       put(stall, makeMesh(new THREE.CylinderGeometry(0.04, 0.045, 1.72, 8), mat(C.woodDark)), x, 0.86, z);
@@ -818,9 +540,9 @@ export function createScene(container, { cats: catData, present = null, open = n
     for (let i = 0; i < stripes; i++) {
       const color = i % 2 ? C.white : 0xe8466e;
       const x = -1.32 + stripeW * (i + 0.5);
-      put(awning, makeMesh(new THREE.BoxGeometry(stripeW, 0.05, 1.6), mat(color)), x, 0, 0);
+      put(awning, makeMesh(softBox(stripeW, 0.05, 1.6), mat(color)), x, 0, 0);
       // 前面垂下來的一小片
-      put(awning, makeMesh(new THREE.BoxGeometry(stripeW, 0.18, 0.04), mat(color)), x, -0.1, 0.8);
+      put(awning, makeMesh(softBox(stripeW, 0.18, 0.04), mat(color)), x, -0.1, 0.8);
     }
     // 招牌
     const signTexture = paintTexture(512, 128, (ctx, w, h) => {
@@ -836,23 +558,23 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.textBaseline = 'middle';
       ctx.fillText('貓貓商店', w / 2, h / 2 + 4);
     });
-    put(stall, makeMesh(new THREE.BoxGeometry(1.5, 0.4, 0.05), mat(C.woodDark)), 0, 2.22, 0.3);
+    put(stall, makeMesh(softBox(1.5, 0.4, 0.05), mat(C.woodDark)), 0, 2.22, 0.3);
     put(stall, new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.355), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 2.22, 0.33);
     // 櫃檯上的東西：水果（蘋果、香蕉）、水、果汁
     const top = 0.62;
-    put(stall, makeMesh(new THREE.BoxGeometry(0.5, 0.04, 0.3), mat(C.lemon)), -0.72, top + 0.02, 0.42);
+    put(stall, makeMesh(softBox(0.5, 0.04, 0.3), mat(C.lemon)), -0.72, top + 0.02, 0.42);
     put(stall, makeMesh(new THREE.SphereGeometry(0.09, 12, 10), mat(0xe8453c, { flatShading: false })), -0.84, top + 0.12, 0.44);
     put(stall, makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 5), mat(C.trunk)), -0.84, top + 0.225, 0.44);
     const banana = put(stall, makeMesh(new THREE.TorusGeometry(0.1, 0.032, 8, 12, Math.PI * 0.8), mat(C.sun, { flatShading: false })), -0.6, top + 0.08, 0.42);
     banana.rotation.set(Math.PI / 2, 0, 0.3);
     put(stall, makeMesh(new THREE.CylinderGeometry(0.055, 0.06, 0.22, 10), mat(0xa9dcf2, { flatShading: false, transparent: true, opacity: 0.85 })), 0.46, top + 0.11, 0.44);
     put(stall, makeMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), mat(C.ink)), 0.46, top + 0.245, 0.44);
-    put(stall, makeMesh(new THREE.BoxGeometry(0.13, 0.2, 0.09), mat(0xffa23d)), 0.82, top + 0.1, 0.44);
+    put(stall, makeMesh(softBox(0.13, 0.2, 0.09), mat(0xffa23d)), 0.82, top + 0.1, 0.44);
     const straw = put(stall, makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 5), mat(C.white)), 0.85, top + 0.24, 0.44);
     straw.rotation.z = -0.35;
     // 架子上再擺幾瓶
     [-0.7, -0.35, 0.35, 0.7].forEach((x, i) => {
-      if (i % 2) put(stall, makeMesh(new THREE.BoxGeometry(0.12, 0.18, 0.09), mat(0xffa23d)), x, 1.135, -0.5);
+      if (i % 2) put(stall, makeMesh(softBox(0.12, 0.18, 0.09), mat(0xffa23d)), x, 1.135, -0.5);
       else put(stall, makeMesh(new THREE.CylinderGeometry(0.05, 0.055, 0.2, 10), mat(0xa9dcf2, { flatShading: false })), x, 1.145, -0.5);
     });
     // 旁邊立一枚小魚金幣的牌子（照桐桐畫的：橢圓裡一條小魚）
@@ -886,13 +608,14 @@ export function createScene(container, { cats: catData, present = null, open = n
     const coin = put(coinSign, makeMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 28), mat(C.gold, { flatShading: false })), 0, 1.15, 0);
     coin.rotation.x = Math.PI / 2;
     put(coinSign, new THREE.Mesh(new THREE.CircleGeometry(0.29, 28), new THREE.MeshBasicMaterial({ map: coinTexture, transparent: true, toneMapped: false })), 0, 1.15, 0.027);
+    shopDetails(stall, awning);
     pickable(stall, { type: 'shop' });
     island.obstacles.push({ x: 0, z: sz + 0.03, w: 2.7, d: 1.55 });
     island.obstacles.push({ x: 1.75, z: sz + 0.55, r: 0.2 });
 
     // 店員：站在櫃檯後面的小凳子上，看得到上半身
     const model = buildHuman('clerk');
-    put(stall, makeMesh(new THREE.BoxGeometry(0.5, 0.2, 0.36), mat(C.woodDark)), 0, 0.1, -0.12);
+    put(stall, makeMesh(softBox(0.5, 0.2, 0.36), mat(C.woodDark)), 0, 0.1, -0.12);
     model.root.position.set(0, 0.2, -0.12);
     stall.add(model.root);
     model.meshes.forEach((mesh) => {
@@ -957,45 +680,28 @@ export function createScene(container, { cats: catData, present = null, open = n
     return group;
   }
 
-  // 小房子：牆、三角屋頂、門和兩扇窗；臉朝 +z
-  function makeCottage({ w = 2.2, d = 1.2, h = 1.0, wall = 0xfff2d8, roof = 0xe8705a } = {}) {
-    const house = new THREE.Group();
-    put(house, makeMesh(new THREE.BoxGeometry(w + 0.25, 0.08, d + 0.25), mat(C.stone)), 0, 0.04, 0);
-    put(house, makeMesh(new THREE.BoxGeometry(w, h, d), mat(wall)), 0, 0.08 + h / 2, 0);
-    const roofShape = new THREE.Shape();
-    roofShape.moveTo(-d / 2 - 0.22, 0);
-    roofShape.lineTo(d / 2 + 0.22, 0);
-    roofShape.lineTo(0, 0.68);
-    roofShape.closePath();
-    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: w + 0.3, bevelEnabled: false });
-    roofGeo.translate(0, 0, -(w + 0.3) / 2);
-    roofGeo.rotateY(Math.PI / 2);
-    put(house, makeMesh(roofGeo, mat(roof)), 0, 0.08 + h, 0);
-    put(house, makeMesh(new THREE.BoxGeometry(0.42, 0.66, 0.04), mat(C.door)), 0, 0.41, d / 2 + 0.01);
-    [-1, 1].forEach((side) => put(house, makeMesh(new THREE.BoxGeometry(0.36, 0.3, 0.04), mat(C.glass)), side * (w / 2 - 0.45), 0.6, d / 2 + 0.01));
-    return house;
-  }
-
   // ---------- 貓貓領養島：領養屋前面站著一個穿貓裝的人（桐桐說的「假扮成貓的人」） ----------
   // 他會隨機帶貓來給島主領養；出門去帶貓的那 24 小時，人不在島上，門口掛「出門找貓中」
   const adopt = { island: null, frontNode: null, arriveNode: null, person: null, wave: 0, cheer: 0, away: false, awaySign: null };
   function buildAdopt(island) {
     const g = island.group;
     const hz = -0.55;
-    const house = makeCottage({ w: 2.3, d: 1.15, h: 1.0, wall: 0xfff6ea, roof: 0xf2a35a });
+    const house = new THREE.Group();
+    cottage(house, 'adopt');
     house.position.set(0, TOP, hz);
     g.add(house);
     // 屋頂上一對貓耳朵
     [-1, 1].forEach((side) => {
-      const ear = put(house, makeMesh(new THREE.ConeGeometry(0.22, 0.4, 4), mat(0xf2a35a)), side * 0.75, 1.82, 0);
+      const ear = put(house, makeMesh(new THREE.ConeGeometry(0.22, 0.4, 4), mat(0xf2a35a)), side * 0.78, 1.99, 0);
       ear.rotation.y = Math.PI / 4;
+      put(house, makeMesh(new THREE.ConeGeometry(0.124, 0.255, 4), mat(0xffa2a0)), side * 0.78, 2.005, 0.093).rotation.y = Math.PI / 4;
     });
     const sign = signBoard('貓貓領養島', { width: 1.6, height: 0.4, edge: '#F2A35A' });
-    sign.position.set(0, 1.92, 0.62);
+    sign.position.set(0, 1.96, 0.85);
     house.add(sign);
     // 出門的時候門口掛的小牌子
     adopt.awaySign = signBoard('出門找貓中', { width: 0.9, height: 0.26, edge: '#7F8B9C', color: '#5B4435' });
-    adopt.awaySign.position.set(0.62, 0.95, 0.62);
+    adopt.awaySign.position.set(0.62, 0.90, 0.83);
     adopt.awaySign.visible = false;
     house.add(adopt.awaySign);
     pickable(house, { type: 'adopt' });
@@ -1062,9 +768,9 @@ export function createScene(container, { cats: catData, present = null, open = n
     const legs = mat(0xa86345);
     const ink = mat(0x68462f);
     put(g, table, -0.65, TOP, -0.45);
-    put(table, makeMesh(new THREE.BoxGeometry(1.7, 0.16, 1.7), wood), 0, 0.69, 0);
+    put(table, makeMesh(softBox(1.7, 0.16, 1.7), wood), 0, 0.69, 0);
     for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) {
-      put(table, makeMesh(new THREE.BoxGeometry(0.14, 0.63, 0.14), legs), x, 0.31, z);
+      put(table, makeMesh(softBox(0.14, 0.63, 0.14), legs), x, 0.31, z);
     }
     for (let i = 0; i < BOARD_SIZE; i++) {
       const at = (i / (BOARD_SIZE - 1) - 0.5) * boardWidth;
@@ -1100,13 +806,14 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     oval(cream, 0, 1.062, 0.274, 0.2, 0.135, 0.11);
     oval(ink, 0, 1.105, 0.375, 0.076, 0.043, 0.018);
+    goDetails(table, bear);
     pickable(bear, { type: 'goTeacher' });
     island.obstacles.push({ x: 0.95, z: -0.36, r: 0.42 });
 
     const sign = signBoard('圍棋島', { width: 1.22, height: 0.36, edge: '#3D8290' });
     put(g, sign, 0.67, TOP + 1.02, 1.40);
     for (const x of [-0.04, 1.38]) {
-      put(g, makeMesh(new THREE.BoxGeometry(0.1, 1.2, 0.1), legs), x, TOP + 0.6, 1.40);
+      put(g, makeMesh(softBox(0.1, 1.2, 0.1), legs), x, TOP + 0.6, 1.40);
       island.obstacles.push({ x, z: 1.40, r: 0.09 });
     }
     flowerSpot(island, 1.25, 0.72);
@@ -1126,46 +833,13 @@ export function createScene(container, { cats: catData, present = null, open = n
     const house = new THREE.Group();
     house.position.set(hx, TOP, hz);
     g.add(house);
-    put(house, makeMesh(new THREE.BoxGeometry(wallW + 0.3, 0.1, wallD + 0.3), mat(C.stone)), 0, 0.05, 0);
-    put(house, makeMesh(new THREE.BoxGeometry(wallW, wallH, wallD), mat(C.wall)), 0, 0.1 + wallH / 2, 0);
-    const roofShape = new THREE.Shape();
-    roofShape.moveTo(-wallD / 2 - 0.28, 0);
-    roofShape.lineTo(wallD / 2 + 0.28, 0);
-    roofShape.lineTo(0, 0.95);
-    roofShape.closePath();
-    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: wallW + 0.4, bevelEnabled: false });
-    roofGeo.translate(0, 0, -(wallW + 0.4) / 2);
-    roofGeo.rotateY(Math.PI / 2);
-    put(house, makeMesh(roofGeo, mat(C.roof)), 0, 0.1 + wallH, 0);
-    // 拱門＋貓門
-    const doorShape = new THREE.Shape();
-    doorShape.moveTo(-0.32, 0);
-    doorShape.lineTo(-0.32, 0.6);
-    doorShape.absarc(0, 0.6, 0.32, Math.PI, 0, true);
-    doorShape.lineTo(0.32, 0);
-    doorShape.closePath();
-    put(house, makeMesh(new THREE.ExtrudeGeometry(doorShape, { depth: 0.05, bevelEnabled: false }), mat(C.door)), 0, 0.1, wallD / 2 - 0.02);
-    put(house, makeMesh(new THREE.BoxGeometry(0.26, 0.24, 0.02), mat(0x6b4529)), 0, 0.24, wallD / 2 + 0.04);
-    put(house, makeMesh(new THREE.SphereGeometry(0.03, 8, 6), mat(C.sun)), 0.2, 0.62, wallD / 2 + 0.05);
-    [-1, 1].forEach((s) => {
-      const glass = put(house, makeMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 20), mat(C.glass, { flatShading: false, roughness: 0.3 })), s * 0.95, 0.85, wallD / 2 + 0.01);
-      glass.rotation.x = Math.PI / 2;
-      const frame = put(house, makeMesh(new THREE.TorusGeometry(0.23, 0.035, 6, 20), mat(C.white)), s * 0.95, 0.85, wallD / 2 + 0.03);
-      frame.rotation.y = 0;
-      put(house, makeMesh(new THREE.BoxGeometry(0.03, 0.42, 0.02), mat(C.white)), s * 0.95, 0.85, wallD / 2 + 0.035);
-    });
-    put(house, makeMesh(new THREE.BoxGeometry(1.0, 0.08, 0.36), mat(C.stone)), 0, 0.04, wallD / 2 + 0.2);
+    cottage(house, 'home');
     // 屋頂上的「桐」字招牌
     const ridge = 0.1 + wallH + 0.95;
-    put(house, makeMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), mat(C.woodDark)), 0, ridge + 0.2, 0);
     const signTexture = paintTexture(512, 512, (ctx, w, h) => {
       drawStamp(ctx, w / 2, h / 2 + 6, 460, '#3E4BB8');
     });
-    const sign = new THREE.Group();
-    sign.position.set(0, ridge + 0.82, 0.02);
-    house.add(sign);
-    put(sign, makeMesh(new THREE.ShapeGeometry(roundRectShape(1.3, 1.25, 0.3)), mat(C.white, { side: THREE.DoubleSide })), 0, 0, -0.02);
-    put(sign, new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 0, 0.005);
+    signPost(house, signTexture, ridge);
     pickable(house, { type: 'island', id: island.id });
     island.obstacles.push({ x: hx, z: hz, w: wallW + 0.4, d: wallD + 0.5 });
 
@@ -1182,7 +856,7 @@ export function createScene(container, { cats: catData, present = null, open = n
 
     // 貓床（睡覺）、碗（吃飯）、廣場（坐著）
     [[2.3, -1.6, 0xffa8ba], [2.95, -0.4, 0x9ec9ff], [-3.0, -0.5, 0xffe08a]].forEach(([x, z, color], i) => {
-      const bed = makeBed(color);
+      const bed = petBed(color);
       bed.position.set(x, TOP, z);
       g.add(bed);
       island.obstacles.push({ x, z, r: 0.38 });
@@ -1205,10 +879,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const post = new THREE.Group();
     post.position.set(-2.5, TOP, 1.0);
     g.add(post);
-    put(post, makeMesh(new THREE.CylinderGeometry(0.3, 0.34, 0.06, 12), mat(C.box)), 0, 0.03, 0);
-    put(post, makeMesh(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 10), mat(0xe8d5b0)), 0, 0.5, 0);
-    put(post, makeMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 12), mat(C.pink)), 0, 0.96, 0);
-    put(post, makeMesh(new THREE.SphereGeometry(0.06, 10, 8), mat(C.sun, { flatShading: false })), 0.16, 0.62, 0);
+    scratch(post);
     island.obstacles.push({ x: -2.5, z: 1.0, r: 0.36 });
     [[-2.0, -0.05], [1.0, -0.05], [-1.75, 0.0], [0.55, 0.0]].forEach(([x, z]) => flowerSpot(island, x, z));
     island.labelY = TOP + 4.3;
@@ -1234,8 +905,8 @@ export function createScene(container, { cats: catData, present = null, open = n
     const color = new THREE.Color(level.color).getHex();
     const maxM = maxCm(level.key) / 100;
 
-    put(g, makeMesh(new THREE.BoxGeometry(lane.deck, 0.08, 0.86), mat(C.cream)), (deckStart + deckEnd) / 2, TOP + H - 0.04, z);
-    put(g, makeMesh(new THREE.BoxGeometry(lane.deck + 0.04, 0.05, 0.9), mat(color)), (deckStart + deckEnd) / 2, TOP + H - 0.1, z);
+    put(g, makeMesh(softBox(lane.deck, 0.08, 0.86), mat(C.cream)), (deckStart + deckEnd) / 2, TOP + H - 0.04, z);
+    put(g, makeMesh(softBox(lane.deck + 0.04, 0.05, 0.9), mat(color)), (deckStart + deckEnd) / 2, TOP + H - 0.1, z);
     for (const lx of [deckStart + 0.07, deckEnd - 0.07]) {
       for (const lz of [z - 0.36, z + 0.36]) {
         put(g, makeMesh(new THREE.CylinderGeometry(0.035, 0.045, H - 0.08, 6), mat(C.woodDark)), lx, TOP + (H - 0.08) / 2, lz);
@@ -1243,36 +914,37 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     if (H > 1.2) {
       [z - 0.36, z + 0.36].forEach((lz) => {
-        const brace = put(g, makeMesh(new THREE.BoxGeometry(0.04, Math.hypot(lane.deck - 0.14, H * 0.6), 0.03), mat(C.woodDark)), (deckStart + deckEnd) / 2, TOP + H * 0.4, lz);
+        const brace = put(g, makeMesh(softBox(0.04, Math.hypot(lane.deck - 0.14, H * 0.6), 0.03), mat(C.woodDark)), (deckStart + deckEnd) / 2, TOP + H * 0.4, lz);
         brace.rotation.z = Math.atan2(lane.deck - 0.14, H * 0.6);
       });
     }
     if (H >= 1) {
       [z - 0.42, z + 0.42].forEach((lz) => {
-        put(g, makeMesh(new THREE.BoxGeometry(lane.deck, 0.03, 0.03), mat(color)), (deckStart + deckEnd) / 2, TOP + H + 0.2, lz);
-        [deckStart + 0.03, deckEnd - 0.03].forEach((px) => put(g, makeMesh(new THREE.BoxGeometry(0.03, 0.2, 0.03), mat(C.woodDark)), px, TOP + H + 0.1, lz));
+        put(g, makeMesh(softBox(lane.deck, 0.03, 0.03), mat(color)), (deckStart + deckEnd) / 2, TOP + H + 0.2, lz);
+        [deckStart + 0.03, deckEnd - 0.03].forEach((px) => put(g, makeMesh(softBox(0.03, 0.2, 0.03), mat(C.woodDark)), px, TOP + H + 0.1, lz));
       });
     }
     // 樓梯：斜坡加止滑條
     const rampLen = Math.hypot(lane.run, H);
     const angle = Math.atan2(H, lane.run);
-    const ramp = put(g, makeMesh(new THREE.BoxGeometry(rampLen, 0.05, 0.5), mat(C.plank)), x0 + lane.run / 2, TOP + H / 2 - 0.02, z);
+    const ramp = put(g, makeMesh(softBox(rampLen, 0.05, 0.5), mat(C.plank)), x0 + lane.run / 2, TOP + H / 2 - 0.02, z);
     ramp.rotation.z = angle;
     const cleats = Math.max(3, Math.floor(rampLen / 0.17));
     for (let i = 0; i < cleats; i++) {
       const t = (i + 0.5) / cleats;
-      const cleat = put(g, makeMesh(new THREE.BoxGeometry(0.035, 0.03, 0.5), mat(C.plankDark), false), x0 + lane.run * t, TOP + H * t + 0.01, z);
+      const cleat = put(g, makeMesh(softBox(0.035, 0.03, 0.5), mat(C.plankDark), false), x0 + lane.run * t, TOP + H * t + 0.01, z);
       cleat.rotation.z = angle;
     }
     // 跳板：從平臺邊伸出去，跳的時候會彈
     const boardPivot = put(g, new THREE.Group(), deckEnd, TOP + H - 0.01, z);
-    put(boardPivot, makeMesh(new THREE.BoxGeometry(lane.board + 0.12, 0.045, 0.42), mat(color)), (lane.board + 0.12) / 2 - 0.12, 0, 0);
-    put(boardPivot, makeMesh(new THREE.BoxGeometry(0.06, 0.05, 0.42), mat(C.white)), lane.board - 0.04, 0.003, 0);
+    put(boardPivot, makeMesh(softBox(lane.board + 0.12, 0.045, 0.42), mat(color)), (lane.board + 0.12) / 2 - 0.12, 0, 0);
+    put(boardPivot, makeMesh(softBox(0.06, 0.05, 0.42), mat(C.white)), lane.board - 0.04, 0.003, 0);
     // 軟墊
     const cushion = put(g, makeMesh(new THREE.SphereGeometry(lane.R, 24, 12, 0, TAU, 0, Math.PI / 2), mat(lighten(color, 0.5), { flatShading: false, roughness: 0.95 })), land, TOP, z);
     cushion.scale.y = 0.55;
     const rim = put(g, makeMesh(new THREE.TorusGeometry(lane.R * 0.97, 0.07, 8, 28), mat(color)), land, TOP + 0.05, z);
     rim.rotation.x = Math.PI / 2;
+    jumpDetails(g, cushion, x0, z, H, lane.run, lane.deck, color, lane.R);
     // 身高尺：上面長貓耳朵，每 10 公分一格、每 50 公分寫數字
     const rulerH = maxM + 0.35;
     const rulerX = tip + lane.D * 0.42;
@@ -1280,7 +952,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const ruler = new THREE.Group();
     ruler.position.set(rulerX, TOP, rulerZ);
     g.add(ruler);
-    put(ruler, makeMesh(new THREE.BoxGeometry(0.5, rulerH, 0.06), mat(C.ink)), 0, rulerH / 2, 0);
+    put(ruler, makeMesh(softBox(0.5, rulerH, 0.06), mat(C.ink)), 0, rulerH / 2, 0);
     const rulerTexture = paintTexture(128, Math.min(2048, Math.round((128 * rulerH) / 0.42)), (ctx, w, h) => {
       const pxPerM = h / rulerH;
       ctx.fillStyle = '#ffffff';
@@ -1315,7 +987,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       const earCone = put(ruler, makeMesh(new THREE.ConeGeometry(0.1, 0.2, 4), mat(C.ink)), s * 0.15, rulerH + 0.08, 0);
       earCone.rotation.set(0, Math.PI / 4, -s * 0.25);
     });
-    put(ruler, makeMesh(new THREE.BoxGeometry(0.7, 0.06, 0.34), mat(C.ink)), 0, 0.03, 0);
+    put(ruler, makeMesh(softBox(0.7, 0.06, 0.34), mat(C.ink)), 0, 0.03, 0);
     // 剛跳的高度（粉紅箭頭）與這座跳臺的最高紀錄（金色橫條）
     const marker = put(ruler, new THREE.Group(), 0, 0, 0.05);
     const arrow = put(marker, makeMesh(new THREE.ConeGeometry(0.07, 0.16, 3), mat(0xff6f91), false), 0.33, 0, 0);
@@ -1399,8 +1071,8 @@ export function createScene(container, { cats: catData, present = null, open = n
     const medal = [C.gold, C.silver, C.bronze];
     const blocks = [{ rank: 2, x: -0.85, h: 0.42 }, { rank: 1, x: 0, h: 0.62 }, { rank: 3, x: 0.85, h: 0.3 }];
     blocks.forEach(({ rank, x, h }) => {
-      put(podium, makeMesh(new THREE.BoxGeometry(0.82, h, 0.72), mat(C.white)), x, h / 2, 0);
-      put(podium, makeMesh(new THREE.BoxGeometry(0.86, 0.05, 0.76), mat(medal[rank - 1])), x, h + 0.02, 0);
+      put(podium, makeMesh(softBox(0.82, h, 0.72), mat(C.white)), x, h / 2, 0);
+      put(podium, makeMesh(softBox(0.86, 0.05, 0.76), mat(medal[rank - 1])), x, h + 0.02, 0);
       const digit = paintTexture(128, 128, (ctx, w, hh) => {
         ctx.fillStyle = '#3E4BB8';
         ctx.beginPath();
@@ -1420,7 +1092,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const cup = new THREE.Group();
     cup.position.set(px, TOP, -1.08);
     g.add(cup);
-    put(cup, makeMesh(new THREE.BoxGeometry(0.42, 0.62, 0.42), mat(C.white)), 0, 0.31, 0);
+    put(cup, makeMesh(softBox(0.42, 0.62, 0.42), mat(C.white)), 0, 0.31, 0);
     const gold = mat(C.gold, { flatShading: false, roughness: 0.35, metalness: 0.3 });
     put(cup, makeMesh(new THREE.CylinderGeometry(0.12, 0.16, 0.06, 14), gold), 0, 0.65, 0);
     put(cup, makeMesh(new THREE.CylinderGeometry(0.035, 0.05, 0.16, 10), gold), 0, 0.76, 0);
@@ -1434,7 +1106,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const board = new THREE.Group();
     board.position.set(px, TOP, -1.72);
     g.add(board);
-    [-1.15, 1.15].forEach((x) => put(board, makeMesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), mat(C.woodDark)), x, 0.7, 0));
+    [-1.15, 1.15].forEach((x) => put(board, makeMesh(softBox(0.08, 1.4, 0.08), mat(C.woodDark)), x, 0.7, 0));
     const boardTexture = paintTexture(1024, 600, (ctx, w, h) => {
       ctx.fillStyle = '#2A3490';
       roundRectPath(ctx, 0, 0, w, h, 52);
@@ -1475,10 +1147,11 @@ export function createScene(container, { cats: catData, present = null, open = n
         ctx.fillText(racing ? row.sec : String(row.cm), racing ? w - 102 : w - 132, y + 2);
       });
     });
-    put(board, makeMesh(new THREE.BoxGeometry(2.5, 1.5, 0.06), mat(0x2a3490)), 0, 1.4 + 0.75, -0.04);
+    put(board, makeMesh(softBox(2.5, 1.5, 0.06), mat(0x2a3490)), 0, 1.4 + 0.75, -0.04);
     put(board, new THREE.Mesh(new THREE.PlaneGeometry(2.44, 1.43), new THREE.MeshBasicMaterial({ map: boardTexture, transparent: true, toneMapped: false })), 0, 1.4 + 0.75, 0.0);
     island.obstacles.push({ x: px, z: -1.72, w: 2.6, d: 0.3 });
     island.boardTexture = boardTexture;
+    medalDetails(podium, cup, blocks, medal);
     pickable(podium, { type: 'island', id: island.id });
     pickable(board, { type: 'island', id: island.id });
     pickable(cup, { type: 'island', id: island.id });
@@ -1523,31 +1196,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const house = new THREE.Group();
     house.position.set(0, TOP, hz);
     g.add(house);
-    put(house, makeMesh(new THREE.BoxGeometry(wallW + 0.25, 0.08, wallD + 0.25), mat(C.stone)), 0, 0.04, 0);
-    put(house, makeMesh(new THREE.BoxGeometry(wallW, wallH, wallD), mat(0xfff2d8)), 0, 0.08 + wallH / 2, 0);
-    // 紅屋頂和煙囪
-    const roofShape = new THREE.Shape();
-    roofShape.moveTo(-front - 0.22, 0);
-    roofShape.lineTo(front + 0.22, 0);
-    roofShape.lineTo(0, 0.72);
-    roofShape.closePath();
-    const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: wallW + 0.3, bevelEnabled: false });
-    roofGeo.translate(0, 0, -(wallW + 0.3) / 2);
-    roofGeo.rotateY(Math.PI / 2);
-    put(house, makeMesh(roofGeo, mat(0xe8705a)), 0, 0.08 + wallH, 0);
-    put(house, makeMesh(new THREE.BoxGeometry(0.24, 0.5, 0.24), mat(0xc9805e)), 0.8, 0.08 + wallH + 0.42, -0.12);
-    put(house, makeMesh(new THREE.BoxGeometry(0.3, 0.06, 0.3), mat(C.stone)), 0.8, 0.08 + wallH + 0.68, -0.12);
-    // 門和門把
-    put(house, makeMesh(new THREE.BoxGeometry(0.56, 0.8, 0.05), mat(C.door)), 0, 0.08 + 0.4, front);
-    put(house, makeMesh(new THREE.SphereGeometry(0.035, 8, 6), mat(C.sun)), 0.19, 0.5, front + 0.04);
-    put(house, makeMesh(new THREE.BoxGeometry(0.8, 0.03, 0.4), mat(C.rug)), 0, 0.03, front + 0.34);
-    // 兩扇窗
-    [-1, 1].forEach((s) => {
-      put(house, makeMesh(new THREE.BoxGeometry(0.46, 0.46, 0.03), mat(C.white)), s * 0.82, 0.62, front + 0.005);
-      put(house, makeMesh(new THREE.BoxGeometry(0.38, 0.38, 0.03), mat(C.glass, { flatShading: false, roughness: 0.3 })), s * 0.82, 0.62, front + 0.012);
-      put(house, makeMesh(new THREE.BoxGeometry(0.03, 0.38, 0.02), mat(C.white)), s * 0.82, 0.62, front + 0.03);
-      put(house, makeMesh(new THREE.BoxGeometry(0.5, 0.05, 0.1), mat(C.wood)), s * 0.82, 0.37, front + 0.05);
-    });
+    cottage(house, 'park1');
     // 門上的招牌
     const signTexture = paintTexture(512, 128, (ctx, w, h) => {
       ctx.fillStyle = '#FFF4D1';
@@ -1562,9 +1211,10 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.textBaseline = 'middle';
       ctx.fillText('島主之家', w / 2, h / 2 + 4);
     });
-    put(house, new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.25), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 1.0, front + 0.04);
+    put(house, makeMesh(softBox(1.18, 0.35, 0.08), mat(C.woodDark)), 0, 1.23, front + 0.31);
+    put(house, new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.29), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 1.23, front + 0.355);
     const flag = makeFlag(C.sun, 0.7);
-    flag.position.set(-0.8, 0.08 + wallH + 0.5, 0);
+    flag.position.set(-0.95, wallH + 0.82, 0);
     house.add(flag);
     pickable(house, { type: 'ownerHome' });
     island.obstacles.push({ x: 0, z: hz, w: wallW + 0.3, d: wallD + 0.35 });
@@ -1574,9 +1224,9 @@ export function createScene(container, { cats: catData, present = null, open = n
     mailbox.position.set(1.05, TOP, 0.2);
     g.add(mailbox);
     put(mailbox, makeMesh(new THREE.CylinderGeometry(0.035, 0.04, 0.5, 8), mat(C.woodDark)), 0, 0.25, 0);
-    put(mailbox, makeMesh(new THREE.BoxGeometry(0.34, 0.22, 0.24), mat(0xe8466e)), 0, 0.6, 0);
-    put(mailbox, makeMesh(new THREE.BoxGeometry(0.22, 0.03, 0.02), mat(C.white)), 0, 0.62, 0.125);
-    put(mailbox, makeMesh(new THREE.BoxGeometry(0.03, 0.14, 0.09), mat(C.sun)), 0.18, 0.72, 0);
+    put(mailbox, makeMesh(softBox(0.34, 0.22, 0.24), mat(0xe8466e)), 0, 0.6, 0);
+    put(mailbox, makeMesh(softBox(0.22, 0.03, 0.02), mat(C.white)), 0, 0.62, 0.125);
+    put(mailbox, makeMesh(softBox(0.03, 0.14, 0.09), mat(C.sun)), 0.18, 0.72, 0);
     pickable(mailbox, { type: 'ownerHome' });
     island.obstacles.push({ x: 1.05, z: 0.2, r: 0.2 });
 
@@ -1745,9 +1395,10 @@ export function createScene(container, { cats: catData, present = null, open = n
     const pond = flatMesh(new THREE.Shape().absarc(0, 0, pr, 0, TAU), C.pond, TOP + 0.014, { flatShading: false, roughness: 0.25 });
     pond.position.set(px, TOP + 0.014, pz);
     g.add(pond);
+    pondFlowers(g, px, TOP + 0.026, pz, pr);
     for (let i = 0; i < 21; i++) {
       const a = (i / 21) * TAU;
-      const rock = put(g, makeMesh(new THREE.DodecahedronGeometry(0.1 + island.random() * 0.04, 0), mat(C.stone)), px + Math.cos(a) * (pr + 0.05), TOP + 0.03, pz + Math.sin(a) * (pr + 0.05));
+      const rock = put(g, makeMesh(new THREE.DodecahedronGeometry(0.1 + island.random() * 0.04, 1), mat(C.stone)), px + Math.cos(a) * (pr + 0.05), TOP + 0.03, pz + Math.sin(a) * (pr + 0.05));
       rock.scale.y = 0.6;
     }
     [[0.45, 0.25], [-0.5, -0.4], [0.15, -0.6], [-0.3, 0.55]].forEach(([x, z]) => {
@@ -1784,10 +1435,10 @@ export function createScene(container, { cats: catData, present = null, open = n
     const stage = new THREE.Group();
     stage.position.set(0, TOP, sz);
     g.add(stage);
-    put(stage, makeMesh(new THREE.BoxGeometry(3.2, 0.25, 1.1), mat(C.stage)), 0, 0.125, 0);
-    put(stage, makeMesh(new THREE.BoxGeometry(3.26, 0.04, 1.16), mat(C.stageEdge)), 0, 0.25, 0);
-    put(stage, makeMesh(new THREE.BoxGeometry(1.6, 0.25, 0.8), mat(C.stage)), 0, 0.395, -0.1);
-    put(stage, makeMesh(new THREE.BoxGeometry(1.66, 0.04, 0.86), mat(C.stageEdge)), 0, 0.52, -0.1);
+    put(stage, makeMesh(softBox(3.2, 0.25, 1.1), mat(C.stage)), 0, 0.125, 0);
+    put(stage, makeMesh(softBox(3.26, 0.04, 1.16), mat(C.stageEdge)), 0, 0.25, 0);
+    put(stage, makeMesh(softBox(1.6, 0.25, 0.8), mat(C.stage)), 0, 0.395, -0.1);
+    put(stage, makeMesh(softBox(1.66, 0.04, 0.86), mat(C.stageEdge)), 0, 0.52, -0.1);
     // 舞臺正面的小星星
     const starShape = new THREE.Shape();
     for (let i = 0; i < 10; i++) {
@@ -1802,17 +1453,17 @@ export function createScene(container, { cats: catData, present = null, open = n
     back.position.set(0, TOP + 0.25, sz - 0.47);
     g.add(back);
     [-1.62, 1.62].forEach((x) => {
-      put(back, makeMesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), mat(C.woodDark)), x, 0.9, 0);
+      put(back, makeMesh(softBox(0.1, 1.8, 0.1), mat(C.woodDark)), x, 0.9, 0);
       put(back, makeMesh(new THREE.SphereGeometry(0.09, 10, 8), mat(C.lemon, { flatShading: false, emissive: 0xffd36b, emissiveIntensity: 0.7 }), false), x, 1.86, 0.06);
     });
-    put(back, makeMesh(new THREE.BoxGeometry(3.4, 0.1, 0.12), mat(C.woodDark)), 0, 1.78, 0);
+    put(back, makeMesh(softBox(3.4, 0.1, 0.12), mat(C.woodDark)), 0, 1.78, 0);
     [-1, 1].forEach((s) => {
       for (let k = 0; k < 4; k++) {
         const fold = put(back, makeMesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 8), mat(k % 2 ? C.curtain : C.curtainDark)), s * (1.47 - k * 0.19), 0.98, 0.02);
         fold.scale.z = 0.5;
       }
     });
-    put(back, makeMesh(new THREE.BoxGeometry(1.95, 1.5, 0.03), mat(0x5c3d8f)), 0, 0.98, -0.03);
+    put(back, makeMesh(softBox(1.95, 1.5, 0.03), mat(0x5c3d8f)), 0, 0.98, -0.03);
     const bannerTexture = paintTexture(512, 128, (ctx, w, h) => {
       ctx.fillStyle = '#FFF4D1';
       roundRectPath(ctx, 4, 4, w - 8, h - 8, 40);
@@ -1834,13 +1485,14 @@ export function createScene(container, { cats: catData, present = null, open = n
       const tri = put(back, makeMesh(new THREE.ConeGeometry(0.06, 0.14, 3), mat(flagColors[i % flagColors.length], { side: THREE.DoubleSide }), false), -1.55 + 3.1 * t, 1.62 - Math.sin(Math.PI * t) * 0.12, 0.08);
       tri.rotation.x = Math.PI;
     }
+    stageDetails(stage, back);
     pickable(stage, { type: 'island', id: island.id });
     pickable(back, { type: 'island', id: island.id });
     island.obstacles.push({ x: 0, z: sz, w: 3.4, d: 1.25 });
 
     // 觀眾席：木頭地板上一排坐墊，坐著看臺上
     const fz = 0.5;
-    put(g, makeMesh(new THREE.BoxGeometry(3.9, 0.05, 0.95), mat(C.floor)), 0, TOP + 0.025, fz);
+    put(g, makeMesh(softBox(3.9, 0.05, 0.95), mat(C.floor)), 0, TOP + 0.025, fz);
     for (let k = -3; k <= 3; k++) put(g, makeMesh(new THREE.BoxGeometry(0.02, 0.012, 0.95), mat(C.floorDark), false), k * 0.55, TOP + 0.052, fz);
     const cushions = [0xff8fab, 0xffc93c, 0x8d9cf0, 0x7cc46c, 0xffa96b, 0xb8a2ff];
     cushions.forEach((color, i) => {
@@ -1999,12 +1651,13 @@ export function createScene(container, { cats: catData, present = null, open = n
     const book = new THREE.Group();
     book.position.set(0.3, TOP, -1.2);
     g.add(book);
-    put(book, makeMesh(new THREE.BoxGeometry(0.5, 0.5, 0.36), mat(C.woodDark)), 0, 0.25, 0);
-    const cover = put(book, makeMesh(new THREE.BoxGeometry(1.5, 1.02, 0.06), mat(C.ink)), 0, 0.98, -0.02);
+    put(book, makeMesh(softBox(0.5, 0.5, 0.36), mat(C.woodDark)), 0, 0.25, 0);
+    const cover = put(book, makeMesh(softBox(1.5, 1.02, 0.06), mat(C.ink)), 0, 0.98, -0.02);
     cover.rotation.x = -0.32;
     const pages = put(book, new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.94), new THREE.MeshBasicMaterial({ map: bookTexture, toneMapped: false })), 0, 0.99, 0.02);
     pages.rotation.x = -0.32;
-    put(book, makeMesh(new THREE.BoxGeometry(0.04, 0.96, 0.02), mat(0x2a3490)), 0, 0.99, 0.035).rotation.x = -0.32;
+    put(book, makeMesh(softBox(0.04, 0.96, 0.02), mat(0x2a3490)), 0, 0.99, 0.035).rotation.x = -0.32;
+    diaryDetails(book);
     pickable(book, { type: 'island', id: island.id });
     island.obstacles.push({ x: 0.3, z: -1.2, w: 1.6, d: 0.6 });
     island.obstacles.push({ x: 0, z: 0.3, w: 3.3, d: 0.9 });
@@ -2027,9 +1680,10 @@ export function createScene(container, { cats: catData, present = null, open = n
     const pond = flatMesh(new THREE.Shape().absarc(0, 0, pr, 0, TAU), C.pond, TOP + 0.014, { flatShading: false, roughness: 0.25 });
     pond.position.set(px, TOP + 0.014, pz);
     g.add(pond);
+    pondFlowers(g, px, TOP + 0.026, pz, pr);
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU;
-      const rock = put(g, makeMesh(new THREE.DodecahedronGeometry(0.1 + island.random() * 0.04, 0), mat(C.stone)), px + Math.cos(a) * (pr + 0.05), TOP + 0.03, pz + Math.sin(a) * (pr + 0.05));
+      const rock = put(g, makeMesh(new THREE.DodecahedronGeometry(0.1 + island.random() * 0.04, 1), mat(C.stone)), px + Math.cos(a) * (pr + 0.05), TOP + 0.03, pz + Math.sin(a) * (pr + 0.05));
       rock.scale.y = 0.6;
     }
     put(g, makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 12), mat(C.lily), false), px + 0.3, TOP + 0.02, pz - 0.25);
@@ -2070,8 +1724,8 @@ export function createScene(container, { cats: catData, present = null, open = n
     const board = new THREE.Group();
     board.position.set(bx, TOP, bz);
     g.add(board);
-    [-1.55, 1.55].forEach((x) => put(board, makeMesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), mat(C.woodDark)), x, 0.95, 0));
-    put(board, makeMesh(new THREE.BoxGeometry(3.2, 1.36, 0.1), mat(C.wood)), 0, 1.15, 0);
+    [-1.55, 1.55].forEach((x) => put(board, makeMesh(softBox(0.08, 1.9, 0.08), mat(C.woodDark)), x, 0.95, 0));
+    put(board, makeMesh(softBox(3.2, 1.36, 0.1), mat(C.wood)), 0, 1.15, 0);
     const boardTexture = paintTexture(1024, 420, (ctx, w, h) => {
       ctx.fillStyle = '#2F5D50';
       ctx.fillRect(0, 0, w, h);
@@ -2109,7 +1763,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.stroke();
     });
     put(board, new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.23), new THREE.MeshBasicMaterial({ map: boardTexture, toneMapped: false })), 0, 1.15, 0.056);
-    put(board, makeMesh(new THREE.BoxGeometry(3.0, 0.04, 0.14), mat(C.wood)), 0, 0.5, 0.09);
+    put(board, makeMesh(softBox(3.0, 0.04, 0.14), mat(C.wood)), 0, 0.5, 0.09);
     [[-0.9, C.white], [-0.75, C.lemon], [-0.62, C.pink]].forEach(([x, color]) => {
       const chalk = put(board, makeMesh(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 6), mat(color), false), x, 0.54, 0.1);
       chalk.rotation.z = Math.PI / 2;
@@ -2136,16 +1790,17 @@ export function createScene(container, { cats: catData, present = null, open = n
     const desk = new THREE.Group();
     desk.position.set(-2.1, TOP, -0.75);
     g.add(desk);
-    put(desk, makeMesh(new THREE.BoxGeometry(1.0, 0.5, 0.5), mat(C.wood)), 0, 0.25, 0);
-    put(desk, makeMesh(new THREE.BoxGeometry(1.06, 0.05, 0.56), mat(C.woodDark)), 0, 0.52, 0);
+    put(desk, makeMesh(softBox(1.0, 0.5, 0.5), mat(C.wood)), 0, 0.25, 0);
+    put(desk, makeMesh(softBox(1.06, 0.05, 0.56), mat(C.woodDark)), 0, 0.52, 0);
     for (let i = 0; i < 8; i++) {
-      const sheet = put(desk, makeMesh(new THREE.BoxGeometry(0.34, 0.022, 0.26), mat(i % 2 ? C.paper : 0xf0ebdc)), -0.18 + (random() - 0.5) * 0.04, 0.556 + i * 0.023, (random() - 0.5) * 0.04);
+      const sheet = put(desk, makeMesh(softBox(0.34, 0.022, 0.26), mat(i % 2 ? C.paper : 0xf0ebdc)), -0.18 + (random() - 0.5) * 0.04, 0.556 + i * 0.023, (random() - 0.5) * 0.04);
       sheet.rotation.y = (random() - 0.5) * 0.3;
     }
     const pen = put(desk, makeMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), mat(0xe85d5d), false), 0.12, 0.56, 0.12);
     pen.rotation.set(Math.PI / 2, 0, 0.6);
     put(desk, makeMesh(new THREE.SphereGeometry(0.075, 12, 10), mat(0xe85d5d, { flatShading: false })), 0.32, 0.62, -0.06);
     put(desk, makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 5), mat(C.trunk), false), 0.32, 0.71, -0.06);
+    classDetails(board, desk);
     pickable(desk, { type: 'podium' });
     island.obstacles.push({ x: -2.1, z: -0.75, w: 1.1, d: 0.6 });
     // 講桌上面的小牌子：貓寫好、還沒改的作業有幾張（圖示加數字）
@@ -2184,12 +1839,12 @@ export function createScene(container, { cats: catData, present = null, open = n
     shelf.position.set(3.3, TOP, -0.9);
     shelf.rotation.y = -Math.PI / 2;
     g.add(shelf);
-    put(shelf, makeMesh(new THREE.BoxGeometry(0.9, 1.2, 0.35), mat(C.woodDark)), 0, 0.6, 0);
+    put(shelf, makeMesh(softBox(0.9, 1.2, 0.35), mat(C.woodDark)), 0, 0.6, 0);
     const bookColors = [0xff8fab, 0x8d9cf0, 0xffc93c, 0x7cc46c, 0xffa96b, 0xb8a2ff];
     [0.25, 0.65, 1.02].forEach((y, row) => {
-      put(shelf, makeMesh(new THREE.BoxGeometry(0.84, 0.03, 0.3), mat(C.wood)), 0, y - 0.03, 0.03);
+      put(shelf, makeMesh(softBox(0.84, 0.03, 0.3), mat(C.wood)), 0, y - 0.03, 0.03);
       for (let k = 0; k < 6; k++) {
-        const book = put(shelf, makeMesh(new THREE.BoxGeometry(0.09, 0.26 + ((k + row) % 3) * 0.03, 0.22), mat(bookColors[(k + row * 2) % bookColors.length]), false), -0.3 + k * 0.12, y + 0.12, 0.07);
+        const book = put(shelf, makeMesh(softBox(0.09, 0.26 + ((k + row) % 3) * 0.03, 0.22), mat(bookColors[(k + row * 2) % bookColors.length]), false), -0.3 + k * 0.12, y + 0.12, 0.07);
         book.rotation.z = k === 5 ? 0.25 : 0;
       }
     });
@@ -2216,8 +1871,10 @@ export function createScene(container, { cats: catData, present = null, open = n
     const lifted = (factor) => ({ polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: factor });
     const surface = shapeOf(trackRing(outer));
     surface.holes.push(shapeOf(trackRing(inner), THREE.Path));
-    g.add(flatMesh(surface, C.track, TOP + 0.012, lifted(-1)));
-    g.add(flatMesh(shapeOf(trackRing(inner)), C.infield, TOP + 0.01, lifted(-1)));
+    const track = flatMesh(surface, C.track, TOP + 0.012, lifted(-1));
+    const field = flatMesh(shapeOf(trackRing(inner)), C.infield, TOP + 0.01, lifted(-1));
+    fieldMaterials(track, field, center);
+    g.add(track, field);
     // 八條白線分出七條跑道
     for (let i = 0; i <= lanes; i++) {
       const r = inner + i * laneWidth;
@@ -2280,6 +1937,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.fillText('★ 跑步田徑場 ★', w / 2, h / 2 + 4);
     });
     put(sign, new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.94), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 1.5, 0.1);
+    trackDetails(sign);
     pickable(sign, { type: 'island', id: island.id });
     // 要去比賽的貓先到起跑線旁邊集合
     race.island = island;
@@ -2434,6 +2092,7 @@ export function createScene(container, { cats: catData, present = null, open = n
   plankMatrices.forEach((m, i) => planks.setMatrixAt(i, m));
   planks.castShadow = true;
   planks.receiveShadow = true;
+  finishPlanks(planks);
   scene.add(planks);
   scene.add(makeMesh(mergeGeometries(beamGeos, false), mat(C.plankDark), false, true));
   if (pillarGeos.length) scene.add(makeMesh(mergeGeometries(pillarGeos, false), mat(C.woodDark), false, false));
@@ -2474,14 +2133,15 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     if (island.strips.length) island.group.add(makeMesh(mergeGeometries(island.strips, false), mat(C.path), false, true));
   });
-  const flowerColors = [0xff9fb2, 0xffd166, 0xb8a2ff, 0xffffff];
+  islands.forEach((island) => finishGround(island, mat(C.path)));
+  const flowerColors = [0xffbda7, 0xffce65, 0xffefcc, 0xffffff];
   const flowerSpots = [];
   islands.forEach((island) => (island.flowers || []).forEach(([x, z]) => {
     for (let k = 0; k < 4; k++) flowerSpots.push([island.cx + x + (random() - 0.5) * 0.3, island.cz + z + (random() - 0.5) * 0.3, k]);
   }));
   flowerColors.forEach((color, ci) => {
     const list = flowerSpots.filter((s) => s[2] % flowerColors.length === ci);
-    const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.055, 0), mat(color), list.length);
+    const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 0), mat(color), list.length);
     list.forEach(([x, z], i) => flowers.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, TOP + 0.06, z)));
     scene.add(flowers);
   });
@@ -2491,18 +2151,20 @@ export function createScene(container, { cats: catData, present = null, open = n
   for (let i = 0; i < 7; i++) {
     const parts = [];
     for (let k = 0; k < 4; k++) {
-      const g = new THREE.IcosahedronGeometry(0.9 + random() * 0.7, 1);
+      const g = new THREE.IcosahedronGeometry(0.9 + random() * 0.7, 2);
       g.translate(k * 1.1 - 1.6 + random() * 0.4, random() * 0.4, random() * 0.6);
       parts.push(g);
     }
     const cloud = makeMesh(mergeGeometries(parts, false), mat(C.white, { flatShading: false, transparent: true, opacity: 0.92 }), false, false);
-    cloud.scale.y = 0.55;
-    cloud.position.set(-40 + random() * 80, 8 + random() * 3, -48 + random() * 18);
+    cloud.scale.set(1.65, 0.7, 1.3);
+    cloud.position.set(-40 + random() * 80, 8 + random() * 4, -56 + random() * 12);
     cloud.userData.speed = 0.25 + random() * 0.3;
     scene.add(cloud);
     clouds.push(cloud);
   }
-  const weather = createWeatherScene({ scene, camera, water, sun, ambient, fill, clouds, reducedMotion });
+  const weather = createWeatherScene({ scene, camera, water, sun, ambient, fill, clouds, controls, reducedMotion });
+
+  const landscape = forestLight({ scene, sun, ambient, water, renderer, controls, camera, islands, reducedMotion });
 
   // 偶爾有魚跳出海面
   const jumper = makeFish(0xff8a3d);
@@ -2545,6 +2207,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       pickHandlers.forEach((cb) => cb({ type: 'island', id: island.id }));
     });
     const label = new CSS2DObject(button);
+    island.nameplate = label;
     label.position.set(island.labelX ?? 0, island.labelY ?? TOP + 1.6, island.labelZ ?? 0);
     island.group.add(label);
   });
@@ -2647,6 +2310,7 @@ export function createScene(container, { cats: catData, present = null, open = n
   owner.tagName = document.createElement('span');
   owner.tagEl.append(owner.tagName);
   owner.tag = new CSS2DObject(owner.tagEl);
+  const labels = mapLabels(labelRenderer.domElement, islands, learn.pileTag, owner.tag);
 
   let champions = [];
   function championSlot(cat) {
@@ -3497,6 +3161,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     if (owner.kind === kind) return;
     const old = owner.model;
     if (old) {
+      dropFood();
       old.root.remove(owner.tag);
       scene.remove(old.root);
       const list = old.pickables || old.meshes;
@@ -3709,6 +3374,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     if (index === null) return;
     say(cats[index], '♥', 1.5, 'heart');
     meow(index);
+    cats[index].greet = 1.5;
     if (owner.model && owner.state === 'idle') {
       owner.pose = 'pet';
       owner.poseT = 1.1;
@@ -3759,21 +3425,6 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   // ---------- 島主：在貓貓商店買了東西，當場吃掉、喝掉 ----------
-  function makeFood(kind) {
-    const g = new THREE.Group();
-    if (kind === 'fruit') {
-      put(g, makeMesh(new THREE.SphereGeometry(0.075, 12, 10), mat(0xe8453c, { flatShading: false })), 0, 0, 0);
-      put(g, makeMesh(new THREE.CylinderGeometry(0.007, 0.007, 0.04, 5), mat(C.trunk)), 0, 0.085, 0);
-    } else if (kind === 'water') {
-      put(g, makeMesh(new THREE.CylinderGeometry(0.045, 0.05, 0.18, 10), mat(0xa9dcf2, { flatShading: false })), 0, 0.02, 0);
-      put(g, makeMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 8), mat(C.ink)), 0, 0.13, 0);
-    } else {
-      put(g, makeMesh(new THREE.BoxGeometry(0.1, 0.16, 0.07), mat(0xffa23d)), 0, 0.02, 0);
-      const straw = put(g, makeMesh(new THREE.CylinderGeometry(0.007, 0.007, 0.1, 5), mat(C.white)), 0.02, 0.14, 0);
-      straw.rotation.z = -0.3;
-    }
-    return g;
-  }
   function dropFood() {
     if (!owner.food) return;
     owner.food.removeFromParent();
@@ -4155,6 +3806,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       owner.pose = pose;
     } else {
       animateHuman(m, owner.pose, owner.moving, dt, t);
+      m.shadow.visible = owner.hop < 0.025 && owner.state !== 'air';
       owner.heading = dampAngle(owner.heading, owner.targetHeading, 10, dt);
       m.root.position.set(owner.pos.x, owner.pos.y + owner.hop, owner.pos.z);
       m.root.rotation.y = owner.heading + owner.spinY;
@@ -4749,6 +4401,8 @@ export function createScene(container, { cats: catData, present = null, open = n
     cat.heading = dampAngle(cat.heading, cat.targetHeading, 10, dt);
     m.root.position.set(cat.pos.x, cat.pos.y + cat.hop, cat.pos.z);
     m.root.rotation.y = cat.heading + cat.spinY;
+    if (cat.greet > 0) cat.greet = Math.max(0, cat.greet - dt);
+    animateClay(cat, t, reducedMotion, camera);
   }
 
   // ---------- 開場：每座跳臺一隻在跳板上、兩隻排隊，其他的散在各島 ----------
@@ -4928,11 +4582,12 @@ export function createScene(container, { cats: catData, present = null, open = n
       const distance = Math.max(3.9 / Math.tan(halfH), 2.3 / Math.tan(halfVv)) * 1.05;
       offset = new THREE.Vector3(0.06, 0.72, 1).normalize().multiplyScalar(distance);
       target = W(island, 0.1, TOP + 0.75, -0.35);
-    } else if (island.kind === 'owner') {
-      // 從門前看整棟房子和廣場
-      const distance = Math.max(4.1 / Math.tan(halfH), 2.9 / Math.tan(halfVv)) * 1.05;
-      offset = new THREE.Vector3(0.1, 0.62, 1).normalize().multiplyScalar(distance);
-      target = W(island, 0, TOP + 0.45, 0);
+    } else if (island.kind === 'home' || island.kind === 'owner') {
+      // 鏡頭降到門口，屋頂印章、花圃和門前的貓可以一起入鏡。
+      const home = island.kind === 'home';
+      const distance = Math.max((home ? 3.7 : 3.55) / Math.tan(halfH), (home ? 2.85 : 2.39) / Math.tan(halfVv)) * 1.02;
+      offset = new THREE.Vector3(home ? 0.28 : 0.16, 0.43, 1).normalize().multiplyScalar(distance);
+      target = W(island, home ? -0.36 : 0, TOP + (home ? 1.16 : 0.88), home ? -0.44 : 0);
     } else if (island.kind === 'track') {
       // 從起跑線這一側看整條跑道
       const distance = Math.max(10.5 / Math.tan(halfH), 6.6 / Math.tan(halfVv)) * 1.05;
@@ -4959,7 +4614,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       const reach = (['boxes', 'diary', 'combo'].includes(island.kind) ? far * 0.82 : island.radius * 0.85) + 0.6;
       const distance = Math.max(reach / Math.tan(halfH), (reach * 0.8) / Math.tan(halfVv)) * 1.05;
       offset = new THREE.Vector3(0.2, 0.85, 1).normalize().multiplyScalar(distance);
-      target = new THREE.Vector3(island.cx, TOP + (island.kind === 'home' || island.kind === 'rank' ? 1.0 : 0.4), island.cz);
+      target = new THREE.Vector3(island.cx, TOP + (island.kind === 'rank' ? 1.0 : 0.4), island.cz);
     }
     target.add(framedShift(offset, insets));
     startFlight(target.clone().add(offset), target);
@@ -4979,10 +4634,12 @@ export function createScene(container, { cats: catData, present = null, open = n
     followed = cat;
     marker.visible = true;
     mode = 'follow';
-    const offset = cat === owner ? new THREE.Vector3(0, 5.6, 8) : new THREE.Vector3(0, 3.6, 5.2);
+    const offset = cat === owner ? new THREE.Vector3(0, 3.5, 5.4) : new THREE.Vector3(0, 1.96, 3.25);
     const shift = framedShift(offset, insets);
+    shift.y += cat === owner ? 0.56 : 0.35;
     const target = cat.pos.clone().add(shift);
     startFlight(target.clone().add(offset), target, FLY_MS, { offset, shift });
+    if (reducedMotion) lastFollow = cat.pos.clone();
     return true;
   }
 
@@ -5119,7 +4776,9 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     controls.update();
     weather.step(dt);
+    landscape(t);
     renderer.render(scene, camera);
+    labels.place(camera, camera.position.distanceTo(controls.target));
     labelRenderer.render(scene, camera);
   }
 
@@ -5405,28 +5064,29 @@ export function createScene(container, { cats: catData, present = null, open = n
   // 柵欄在環島步道的裡面，外圍的草地、步道和橋照樣可以走（要去別的島不用繞路）；開放的時候柵欄和工地沉到地下
   const sites = new Map();
   const siteMats = {
-    post: mat(0xf7f7f2),
-    red: mat(0xe8622a),
+    post: mat(0xfff0cf),
+    red: mat(0xec6747),
     white: mat(0xf7f7f2),
     cone: mat(0xf08a24),
     block: mat(0x9c9c96),
     blockDark: mat(0x85857f),
     stripeY: mat(0xf2c230),
-    stripeK: mat(0x3a3a3a),
+    stripeK: mat(0x594054),
   };
   function makeCone() {
     const cone = new THREE.Group();
-    put(cone, makeMesh(new THREE.BoxGeometry(0.28, 0.04, 0.28), siteMats.cone), 0, 0.02, 0);
-    put(cone, makeMesh(new THREE.ConeGeometry(0.11, 0.38, 10), siteMats.cone), 0, 0.23, 0);
+    put(cone, makeMesh(softBox(0.28, 0.04, 0.28), siteMats.cone), 0, 0.02, 0);
+    put(cone, makeMesh(new THREE.CylinderGeometry(0.019, 0.115, 0.36, 10), siteMats.cone), 0, 0.23, 0);
     put(cone, makeMesh(new THREE.CylinderGeometry(0.068, 0.082, 0.07, 10), siteMats.white, false), 0, 0.22, 0);
+    put(cone, makeMesh(new THREE.SphereGeometry(0.028, 8, 5), siteMats.white), 0, 0.403, 0);
     return cone;
   }
   // 黃黑斜紋的路障
   function makeBarrier() {
     const barrier = new THREE.Group();
-    [-0.36, 0.36].forEach((x) => put(barrier, makeMesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), siteMats.post), x, 0.25, 0));
+    [-0.36, 0.36].forEach((x) => put(barrier, makeMesh(softBox(0.06, 0.5, 0.06), siteMats.post), x, 0.25, 0));
     for (let i = 0; i < 6; i++) {
-      put(barrier, makeMesh(new THREE.BoxGeometry(0.14, 0.16, 0.05), i % 2 ? siteMats.stripeK : siteMats.stripeY, false), -0.35 + i * 0.14, 0.4, 0);
+      put(barrier, makeMesh(softBox(0.14, 0.16, 0.05), i % 2 ? siteMats.stripeK : siteMats.stripeY, false), -0.35 + i * 0.14, 0.4, 0);
     }
     return barrier;
   }
@@ -5437,6 +5097,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const r = mulberry32(island.index * 977 + 31);
     // 灰灰的工地地面
     const ground = flatMesh(shapeOf(scalePts(island.fence, 0.99)), 0xa7a7a1, TOP + 0.016);
+    ground.material = siteFloor;
     site.add(ground);
     // 柵欄：白色柱子、紅白相間的兩條橫桿
     const pts = island.fence;
@@ -5451,6 +5112,7 @@ export function createScene(container, { cats: catData, present = null, open = n
         const bx = p.x + ((q.x - p.x) * (j + 1)) / n;
         const bz = p.z + ((q.z - p.z) * (j + 1)) / n;
         put(site, makeMesh(new THREE.BoxGeometry(0.07, 0.62, 0.07), siteMats.post), ax, TOP + 0.31, az);
+        if (j === 0) put(site, makeMesh(new THREE.SphereGeometry(0.066, 7, 5), siteMats.stripeY), ax, TOP + 0.635, az);
         const seg = Math.hypot(bx - ax, bz - az);
         const angle = Math.atan2(bz - az, bx - ax);
         [0.27, 0.5].forEach((y, row) => {
@@ -5478,13 +5140,14 @@ export function createScene(container, { cats: catData, present = null, open = n
     const [bx, bz] = spotAt(0.7);
     const pile = new THREE.Group();
     [[0, 0, 0], [0.3, 0, 0.05], [-0.28, 0, -0.04], [0.02, 1, 0.02], [0.3, 1, 0], [0.15, 2, 0.02]].forEach(([x, layer, z], i) => {
-      put(pile, makeMesh(new THREE.BoxGeometry(0.28, 0.16, 0.2), i % 2 ? siteMats.block : siteMats.blockDark), x, 0.08 + layer * 0.16, z);
+      put(pile, makeMesh(softBox(0.28, 0.16, 0.2), i % 2 ? siteMats.block : siteMats.blockDark), x, 0.08 + layer * 0.16, z);
     });
     pile.rotation.y = r() * TAU;
     put(site, pile, bx, TOP, bz);
     const [rx, rz] = spotAt(0.6);
     const barrier = put(site, makeBarrier(), rx, TOP, rz);
     barrier.rotation.y = r() * TAU;
+    batchSite(site);
     pickable(site, pick);
     scene.add(site);
     return { group: site, opening: -1 };
@@ -5566,9 +5229,22 @@ export function createScene(container, { cats: catData, present = null, open = n
   function dispose() {
     cancelAnimationFrame(frame);
     weather.dispose();
+    labels.dispose();
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     renderer.domElement.removeEventListener('pointerup', onPointerUp);
     controls.dispose();
+    // 材質和幾何會在同場景重用，統一在場景結束時各釋放一次。
+    const resources = new Set(textures);
+    scene.traverse((obj) => {
+      if (obj.geometry) resources.add(obj.geometry);
+      if (obj.isInstancedMesh) resources.add(obj);
+      if (!obj.material) return;
+      for (const material of [obj.material].flat()) {
+        resources.add(material);
+        if (material.map) resources.add(material.map);
+      }
+    });
+    for (const resource of resources) resource.dispose();
     renderer.dispose();
     container.replaceChildren();
   }

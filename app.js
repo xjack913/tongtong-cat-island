@@ -2462,12 +2462,23 @@ function start(hotData = {}, ownsStore = false) {
     return offer.cats.filter((i) => !have.has(i));
   }
 
+  // 用同一套 3D 模型的縮圖，選貓、看資料與聊天時才認得出花色。
+  function setCatPortrait(face, cat) {
+    if (face.dataset.coat === cat.coatKey) return;
+    face.dataset.coat = cat.coatKey;
+    face.style.background = cat.coat.body;
+    const img = new Image();
+    img.alt = '';
+    img.onerror = () => { if (img.parentNode === face) face.innerHTML = PAW; };
+    face.replaceChildren(img);
+    img.src = 'portraits/' + cat.coatKey + '.webp';
+  }
+
   function adoptItem(index, button) {
     const cat = cats[index];
     const li = el('li', 'shop-item adopt-item');
     const face = el('span', 'cat-swatch adopt-face');
-    face.style.background = cat.coat.body;
-    face.innerHTML = PAW;
+    setCatPortrait(face, cat);
     const info = el('div');
     info.append(el('p', 'adopt-item__name', cat.name), el('p', 'adopt-item__about', `${cat.coat.label}，${personality(cat)}`));
     li.append(face, info);
@@ -3142,7 +3153,7 @@ function start(hotData = {}, ownsStore = false) {
     const { busy } = scene.chatStart(index);
     scene.meow(index);
     const cat = cats[index];
-    $('chat-swatch').style.background = cat.coat.body;
+    setCatPortrait($('chat-swatch'), cat);
     $('chat-coat').textContent = cat.coat.label;
     $('chat-name').textContent = cat.name;
     const info = scene.catInfo(index);
@@ -3194,7 +3205,7 @@ function start(hotData = {}, ownsStore = false) {
     const index = openCatIndex;
     if (index === null) return;
     const cat = cats[index];
-    $('cat-swatch').style.background = cat.coat.body;
+    setCatPortrait($('cat-swatch'), cat);
     $('cat-coat').textContent = cat.coat.label;
     $('cat-name').textContent = cat.name;
     $('cat-personality').textContent = personality(cat);

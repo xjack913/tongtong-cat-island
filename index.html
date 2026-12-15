@@ -294,6 +294,7 @@
   .empty { margin-top: 8px; font-size: 15px; color: var(--text-2); }
 
   .cat-swatch { flex: none; width: 52px; height: 52px; border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(34, 37, 58, 0.18); display: grid; place-items: center; }
+  .cat-swatch img { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff3d7; box-shadow: inset 0 0 0 2px #eedcb7; }
   .cat-swatch svg { width: 30px; height: 30px; }
   .facts { margin: 14px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
   .facts dt, .facts dd { margin: 0; padding: 9px 0; border-top: 2px solid var(--ink-pale); font-size: 16px; }
@@ -337,6 +338,16 @@
     pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; white-space: nowrap;
     border: 2.5px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink-deep);
     font: 17px var(--round); box-shadow: 0 3px 0 var(--ink-deep);
+  }
+  .map-view .island-pill { font-size: 15px; gap: 3px; padding: 4px 8px; border-width: 2px; box-shadow: 0 2px 0 var(--ink-deep); }
+  .map-view .island-pill .island-pill__stars { font-size: 12px; }
+  .map-view .island-pill--locked > span { display: none; }
+  .map-view .island-pill--locked { padding: 2px 6px; border-radius: 12px; }
+  .map-view .island-pill--locked .need-badge { font-size: 14px; gap: 1px; }
+  @media (max-width: 600px) {
+    .map-view .island-pill { font-size: 13px; padding: 5px; }
+    .map-view .need-badge svg { width: 13px; height: 13px; }
+    .map-view .island-pill--locked .need-badge { font-size: 13px; gap: 1px; }
   }
   .island-pill:active { transform: translateY(2px); }
   .island-pill--jump { border-color: var(--level); }
@@ -654,7 +665,7 @@
   .looks-title { margin-top: 12px; font-size: var(--zy-2); color: var(--ink-deep); }
   .looks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
   .look-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 96px; padding: 6px 2px; border: 2.5px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--text-2); font: inherit; font-size: var(--zy-3); line-height: 1.25; }
-  .look-btn svg { width: 44px; height: 44px; flex: none; }
+  .look-btn img { width: min(54px, 100%); height: 54px; object-fit: contain; border-radius: 40%; flex: none; }
   .look-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--ink-pale); color: var(--ink-deep); }
   /* 島主之家：最近的新鮮事 */
   .home-lede { margin-top: 6px; font-size: var(--zy-3); color: var(--text-2); }
@@ -677,7 +688,7 @@
   .sleep-box .sticker { width: 100%; min-height: 58px; margin-top: 10px; font-size: var(--zy-3); }
   /* 貓貓商店 */
   .shop-chip { background: var(--sun-pale); }
-  .shop-chip .coin { width: 36px; height: 36px; }
+  .trophy-chip img { border-radius: inherit; }
   .shop-have { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: var(--zy-3); color: var(--ink-deep); }
   .shop-have b { font: 600 calc(var(--zy) * 0.85) / 1.2 var(--num); font-variant-numeric: tabular-nums; }
   .shop-have span { display: inline-flex; align-items: center; gap: 6px; }
@@ -703,7 +714,7 @@
   .adopt-chip svg { width: 40px; height: 40px; }
   .adopt-item { grid-template-columns: 56px minmax(0, 1fr) auto; }
   .adopt-item.is-picked { border-color: var(--sun); background: var(--sun-pale); }
-  .adopt-face { width: 56px; height: 56px; }
+  .adopt-face { width: 100%; height: auto; aspect-ratio: 1; }
   .adopt-item__name { font-size: var(--zy-2); color: var(--ink-deep); }
   .adopt-item__about { font-size: var(--zy-3); line-height: 1.4; color: var(--text); }
   .adopt-btn { min-height: 58px; min-width: 96px; gap: 6px; font-size: var(--zy-3); }
@@ -1452,7 +1463,7 @@
 
   <article class="card" id="shop-card" hidden aria-labelledby="shop-title">
     <div class="card__head">
-      <span class="trophy-chip shop-chip" aria-hidden="true"><svg class="coin" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F7C531" stroke="#C99000" stroke-width="3"/><g fill="none" stroke="#8A5A00" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="21" cy="24" rx="11" ry="7.5"/><path d="M32 24l8-6.5v13z"/></g><circle cx="16.5" cy="22.5" r="1.8" fill="#8A5A00"/></svg></span>
+      <span class="trophy-chip shop-chip" aria-hidden="true"><img src="portraits/clerk.webp" width="52" height="52" alt=""></span>
       <div>
         <p class="card__label">買了馬上吃掉、喝掉</p>
         <h2 class="card__title" id="shop-title">貓貓商店</h2>
@@ -1469,9 +1480,7 @@
 
   <article class="card" id="adopt-card" hidden aria-labelledby="adopt-title">
     <div class="card__head">
-      <span class="trophy-chip adopt-chip" aria-hidden="true">
-        <svg viewBox="0 0 48 48"><path d="M10 40V18l7 6h14l7-6v22z" fill="#F2A35A"/><path d="M10 18l4-10 5 9M38 18l-4-10-5 9" fill="#F2A35A" stroke="#DD7F33" stroke-width="2" stroke-linejoin="round"/><circle cx="19" cy="28" r="2.2" fill="#3B2F2A"/><circle cx="29" cy="28" r="2.2" fill="#3B2F2A"/><path d="M21 33q3 3 6 0" fill="none" stroke="#3B2F2A" stroke-width="2" stroke-linecap="round"/></svg>
-      </span>
+      <span class="trophy-chip adopt-chip" aria-hidden="true"><img src="portraits/catsuit.webp" width="52" height="52" alt=""></span>
       <div>
         <p class="card__label">假扮成貓的人</p>
         <h2 class="card__title" id="adopt-title">貓貓領養島</h2>
@@ -1635,11 +1644,11 @@
   </article>
 
   <template id="look-template">
-    <button class="look-btn" type="button" data-look="man" aria-pressed="false" aria-label="大人，男生"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="16" y="24" width="16" height="16" rx="4" fill="#3E4BB8"/><rect x="17" y="38" width="6" height="8" fill="#34405F"/><rect x="25" y="38" width="6" height="8" fill="#34405F"/><circle cx="24" cy="15" r="10" fill="#F7D2B4"/><path d="M14 14a10 10 0 0 1 20 0c-5-3-14-3-20 0z" fill="#4A3426"/></svg><span>大人<br>男生</span></button>
-    <button class="look-btn" type="button" data-look="woman" aria-pressed="false" aria-label="大人，女生"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 10a11 11 0 0 1 22 0v14H13z" fill="#5C3A28"/><path d="M18 24h12l6 18H12z" fill="#E8466E"/><rect x="18" y="41" width="4" height="5" fill="#F7D2B4"/><rect x="26" y="41" width="4" height="5" fill="#F7D2B4"/><circle cx="24" cy="15" r="9.5" fill="#F7D2B4"/><path d="M14.5 13a9.5 9.5 0 0 1 19 0c-5-3-13-3-19 0z" fill="#5C3A28"/></svg><span>大人<br>女生</span></button>
-    <button class="look-btn" type="button" data-look="boy" aria-pressed="false" aria-label="小孩，男生"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="17" y="29" width="14" height="10" rx="3" fill="#FFC93C"/><rect x="18" y="38" width="5" height="7" fill="#3E4BB8"/><rect x="25" y="38" width="5" height="7" fill="#3E4BB8"/><circle cx="24" cy="19" r="11" fill="#F7D2B4"/><path d="M13 18a11 11 0 0 1 22 0c-6-3-16-3-22 0z" fill="#2E2622"/></svg><span>小孩<br>男生</span></button>
-    <button class="look-btn" type="button" data-look="girl" aria-pressed="false" aria-label="小孩，女生"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="11" cy="19" r="5" fill="#3A2A22"/><circle cx="37" cy="19" r="5" fill="#3A2A22"/><path d="M19 29h10l5 12H14z" fill="#8D9CF0"/><rect x="19" y="40" width="4" height="5" fill="#F7D2B4"/><rect x="25" y="40" width="4" height="5" fill="#F7D2B4"/><circle cx="24" cy="19" r="11" fill="#F7D2B4"/><path d="M13 18a11 11 0 0 1 22 0c-6-3-16-3-22 0z" fill="#3A2A22"/></svg><span>小孩<br>女生</span></button>
-    <button class="look-btn" type="button" data-look="cat" aria-pressed="false" aria-label="貓"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 12l3 13h22l3-13-9 6H19z" fill="#F2A35A"/><ellipse cx="24" cy="29" rx="15" ry="13" fill="#F2A35A"/><circle cx="18" cy="27" r="2.2" fill="#2B2730"/><circle cx="30" cy="27" r="2.2" fill="#2B2730"/><path d="M21 33c2 2 4 2 6 0" stroke="#2B2730" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M18 8l3 4 3-4 3 4 3-4v6H18z" fill="#F2B200"/></svg><span>貓</span></button>
+    <button class="look-btn" type="button" data-look="man" aria-pressed="false" aria-label="大人，男生"><img src="portraits/man.webp" width="54" height="54" alt=""><span>大人<br>男生</span></button>
+    <button class="look-btn" type="button" data-look="woman" aria-pressed="false" aria-label="大人，女生"><img src="portraits/woman.webp" width="54" height="54" alt=""><span>大人<br>女生</span></button>
+    <button class="look-btn" type="button" data-look="boy" aria-pressed="false" aria-label="小孩，男生"><img src="portraits/boy.webp" width="54" height="54" alt=""><span>小孩<br>男生</span></button>
+    <button class="look-btn" type="button" data-look="girl" aria-pressed="false" aria-label="小孩，女生"><img src="portraits/girl.webp" width="54" height="54" alt=""><span>小孩<br>女生</span></button>
+    <button class="look-btn" type="button" data-look="cat" aria-pressed="false" aria-label="貓"><img src="portraits/cat.webp" width="54" height="54" alt=""><span>貓</span></button>
   </template>
   <template id="coin-icon"><svg class="coin" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F7C531" stroke="#C99000" stroke-width="3"/><g fill="none" stroke="#8A5A00" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="21" cy="24" rx="11" ry="7.5"/><path d="M32 24l8-6.5v13z"/></g><circle cx="16.5" cy="22.5" r="1.8" fill="#8A5A00"/></svg></template>
   <template id="shop-icon-fruit"><svg class="shop-item__icon" viewBox="0 0 56 56" aria-hidden="true"><path d="M30 44c12 2 20-6 21-17-4 8-11 11-21 9z" fill="#FFC93C" stroke="#C99000" stroke-width="2" stroke-linejoin="round"/><circle cx="21" cy="30" r="14" fill="#E8453C" stroke="#B8302A" stroke-width="2"/><path d="M21 17c0-4 2-7 5-8" fill="none" stroke="#8A6446" stroke-width="2.6" stroke-linecap="round"/><path d="M23 14c4-4 9-3 10 0-4 3-8 3-10 0z" fill="#6FBF6A"/></svg></template>
