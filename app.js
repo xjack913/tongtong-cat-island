@@ -18,7 +18,7 @@ import {
   POWER_MAX, POWER_COST, SHOP_ITEMS, HOMEWORK_REWARD, coins, power, earnCoins, usePower, buyItem, jumpTop, noteJumpTop, jumpGrade, jumpReward, raceReward, sleepGain,
 } from './profile.js';
 import { composeNews, sanitizeNews, recordNews, recordJumpNews, recordRaceNews, chatGreeting, chatPet, chatDoing, chatBest, chatDiary, chatBusy } from './talk.js';
-import { createScene } from './scene.js';
+import { createScene } from './scene.js?v=clay-2';
 import { WIN_COINS, addMove, catMove, readMatch } from './go-match.js';
 import { createBoardIsland } from './board-island.js';
 import { initWeatherControls } from './weather-controls.js';

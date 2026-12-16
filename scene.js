@@ -10,10 +10,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLANDS, BRIDGES, LEVELS, UNLOCK, needBadge, PAPER_ICON, SKETCH, PERFECT, TRICKS, TRICK_KEYS, TRACK, fromSketch, meterAt, peakHeight, toCm, autoPower, maxCm, mulberry32, laneRadius, trackOuter, insideTrack, trackPoint } from './logic.js';
-import { buildHuman, animateHuman, disposeModel } from './avatar.js';
+import { buildHuman, animateHuman, disposeModel } from './avatar.js?v=clay-2';
 import { BOARD_SIZE, STAR_POINTS } from './go-rules.js';
 import { mapLabels } from './map-labels.js';
-import { createWeatherScene } from './weather-scene.js';
+import { createWeatherScene } from './weather-scene.js?v=clay-2';
 
 const TAU = Math.PI * 2;
 const TOP = 0.8;
@@ -3187,7 +3187,9 @@ export function createScene(container, { cats: catData, present = null, open = n
       scene.remove(old.root);
       const list = old.pickables || old.meshes;
       for (let i = pickables.length - 1; i >= 0; i--) if (list.includes(pickables[i])) pickables.splice(i, 1);
-      if (old.meshes) disposeModel(old);
+      // 貓的身體和材質共用，只有腳下的影子平面是這次換裝單獨建立的。
+      if (old.isCat) old.shadow.geometry.dispose();
+      else disposeModel(old);
     }
     owner.food = null;
     owner.eating = false;
