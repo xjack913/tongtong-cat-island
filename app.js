@@ -2684,10 +2684,12 @@ function start(hotData = {}, ownsStore = false) {
       if (!profile.asked) {
         openProfile(true);
         homeAfterProfile = true;
-        return;
+      } else {
+        goIsland('park1');
       }
+      return;
     }
-    goIsland(unlockIds.includes('park1') ? 'park1' : unlockIds[0]);
+    goIsland(unlockIds[0]);
   });
   $('unlock-read').addEventListener('click', () => {
     if (speaking === unlockReader) {
@@ -3045,6 +3047,9 @@ function start(hotData = {}, ownsStore = false) {
       // 第一次來還要選樣子，新鮮事少一點，不用捲那麼遠
       limit: firstVisit ? 3 : 5,
     });
+    if (!homeItems.length && starterMode()) {
+      homeItems.push({ tag: '島上公告', text: '歡迎回家！想找貓貓作伴時，可以去貓貓領養島看看喔。' });
+    }
   }
 
   function renderHome() {
@@ -3483,7 +3488,7 @@ function start(hotData = {}, ownsStore = false) {
     // 玩過舊版的島主：先講貓貓們去夏令營了，再去領養
     openBridge();
   } else if (starterMode()) {
-    goIsland('adopt', true, true);
+    goIsland(asleep() ? 'park1' : 'adopt', true, true);
   } else if (!profile.asked) {
     openProfile(true);
     homeAfterProfile = true;
