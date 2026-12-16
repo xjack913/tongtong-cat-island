@@ -1964,7 +1964,18 @@ export function createScene(container, { cats: catData, present = null, open = n
     const offTrack = (x, z) => !insideTrack(x - center.x, z - center.z, outer + 0.45) && Math.hypot(x - center.x, z - signZ) > 2.8;
     island.treeFilter = offTrack;
     island.flowerFilter = offTrack;
-    island.treeLimit = 9;
+    // 招牌兩側和彎道外的小樹叢。靠鏡頭的樹矮一些，留出起跑線和進場小路。
+    island.extraTrees = [
+      [-6.95, -7.45, 1.18], [-5.85, -6.85, 1.38], [-4.72, -7.3, 1.03], [-3.55, -6.84, 0.92],
+      [-7.4, -5.92, 0.98],
+      [2.9, -6.82, 1.04], [4.25, -6.78, 1.3], [5.4, -6.28, 1.15], [6.23, -5.46, 0.88],
+      [8.96, 0.26, 0.88],
+      [-9.62, 0.58, 0.96], [-9.72, 1.85, 1.14], [-9.22, 2.98, 1.24], [-8.28, 3.69, 0.83],
+      [-5.68, 5.46, 0.78], [-4.47, 6.1, 0.95],
+      [0.12, 6.1, 0.74], [1.22, 5.98, 0.86],
+      [4.87, 5.65, 0.75], [5.94, 5.26, 0.91], [6.75, 4.31, 0.72],
+    ];
+    island.treeLimit = island.extraTrees.length + 1;
     island.labelX = center.x;
     island.labelY = TOP + 2.5;
     island.labelZ = signZ;
@@ -2117,9 +2128,9 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     const limit = island.treeLimit ?? (island.kind === 'home' ? 7 : island.kind === 'jump' ? 5 : 4);
     let planted = 0;
-    candidates.forEach(([x, z]) => {
+    candidates.forEach(([x, z, scale]) => {
       if (planted >= limit || !clearForTree(x, z)) return;
-      addTreeAt(island, x, z, 0.85 + r() * 0.35);
+      addTreeAt(island, x, z, scale ?? (0.85 + r() * 0.35));
       planted += 1;
     });
     for (let i = 0; i < 18; i++) {
@@ -3124,8 +3135,11 @@ export function createScene(container, { cats: catData, present = null, open = n
     const dir = random() < 0.5 ? 1 : -1;
     const pts = [];
     const steps = 6 + Math.floor(random() * 7);
-    // 兩點之間的直線不能切進跑道
-    const clearOfTrack = (ax, az, bx, bz) => [0.25, 0.5, 0.75].every((k) => !insideTrack(ax + (bx - ax) * k - center.x, az + (bz - az) * k - center.z, trackOuter() + 0.15));
+    // 連同跑回步道的路段一起檢查，避免貓咪在兩個落點之間穿過樹幹或切進跑道。
+    const clearRun = (ax, az, bx, bz) => [0.25, 0.5, 0.75].every((k) =>
+      !insideTrack(ax + (bx - ax) * k - center.x, az + (bz - az) * k - center.z, trackOuter() + 0.15))
+      && segmentClear(island, ax, az, bx, bz, 0.15);
+    let end = ring;
     let px = node.x;
     let pz = node.z;
     for (let s = 0; s < steps; s++) {
@@ -3135,14 +3149,21 @@ export function createScene(container, { cats: catData, present = null, open = n
       const r = rand(f.rIn, f.rOut);
       const x = center.x + f.dx * r;
       const z = center.z + f.dz * r;
-      if (blocked(island, x, z, 0.2) || !clearOfTrack(px, pz, x, z)) continue;
+      if (blocked(island, x, z, 0.2) || !clearRun(px, pz, x, z)) continue;
+      const exit = nearestRing(island, x, z);
+      if (!clearRun(x, z, nodes[exit].x, nodes[exit].z)) continue;
+      end = exit;
       pts.push(W(island, x, TOP + 0.005, z));
       px = x;
       pz = z;
     }
-    // 跑完回到最近的步道，不繞回出發的地方（那可能在跑道另一邊）
-    const end = island.ringNodes.slice().sort((a, b) => Math.hypot(nodes[a].x - px, nodes[a].z - pz) - Math.hypot(nodes[b].x - px, nodes[b].z - pz))[0];
-    pts.push(nodes[end].v.clone());
+    if (pts.length) pts.push(nodes[end].v.clone());
+    // 草場太窄或被樹叢擋住時，沿著環島步道繼續跑，免得在原地停下。
+    const path = island.ringNodes;
+    while (pts.length < Math.ceil(steps / 2)) {
+      end = path[(path.indexOf(end) + dir + path.length) % path.length];
+      pts.push(nodes[end].v.clone());
+    }
     cat.state = 'walk';
     cat.purpose = 'field';
     cat.doing = '在跑步田徑場的草場奔跑';
