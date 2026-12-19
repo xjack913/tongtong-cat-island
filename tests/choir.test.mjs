@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { makeCats, UNLOCK } from '../logic.js';
 import { ownedCats, sanitizeProfile } from '../profile.js';
 import { arrange, tilt } from '../choir/seats.js';
-import { end, intro, score, soundtrack } from '../choir/score.js';
+import { end, intro, response, score, soundtrack } from '../choir/score.js';
 import { Finale } from '../choir/finale.js';
 import { savePhoto } from '../choir/photo.js';
 
@@ -162,4 +162,17 @@ test('本機檔案只在按鈕觸發後分享，取消不下載，無分享能�
     doc,
   );
   assert.deepEqual(calls, [file, 'blob:demo']);
+});
+
+test('左右貓咪輪流接喵，主唱句尾換氣，許願前收聲', () => {
+  assert.ok(response(0.81, -1) > 0.95);
+  assert.equal(response(0.81, 1), 0);
+  assert.ok(response(1.38, 1) > 0.95);
+  for (const lang of ['zh', 'en']) {
+    assert.equal(score(intro + 0.344, lang).mouth < 0.0001, true);
+    assert.equal(score(6.99, lang).mouth, 0);
+    assert.ok(response(6.99, 1) > 0.95);
+    assert.ok(score(13.99, lang).mouth > 0.75);
+    assert.equal(response(end, -1) + response(end, 1), 0);
+  }
 });

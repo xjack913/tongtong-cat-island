@@ -4,7 +4,7 @@ import { decorateRole } from '../figurines.js';
 import { buildHuman, animateHuman, disposeModel } from '../avatar.js';
 import { tilt, arrange } from './seats.js';
 import { buildStage } from './stage.js';
-import { beat, score } from './score.js';
+import { beat, response, score } from './score.js';
 import { photograph } from './photo.js';
 
 const { sin, cos, PI } = Math;
@@ -176,7 +176,13 @@ export function concert({ renderer, models, poses, reducedMotion }, { ids, cats,
     last = t;
     frame(camera, canvas.clientWidth / canvas.clientHeight, ease(clamp(t / 1.58)));
     mouths.count = shadows.count = 0;
-    for (const c of singers) move(c, t, poses, singing, vowel, wish, jump, photo, reducedMotion, plan.edge);
+    const left = response(t, -1),
+      right = response(t, 1);
+    for (const c of singers) {
+      const meow = c.index < 0 ? 0 : c.seat.side < 0 ? left : right;
+      move(c, t, poses, singing, vowel, wish, jump, photo, reducedMotion, plan.edge);
+      if (meow > 0) c.open = Math.max(c.open, meow);
+    }
     for (const c of singers) {
       if (!c.model.root.visible) continue;
       shadows.setMatrixAt(shadows.count++, drop.makeTranslation(c.pos.x, c.seat.y + 0.008, c.pos.z + 0.07));
@@ -187,7 +193,7 @@ export function concert({ renderer, models, poses, reducedMotion }, { ids, cats,
       animateHuman(human, jump ? 'cheer' : singing ? 'sing' : 'stand', false, photo ? 1 : dt, t);
       human.head.rotation.x = wish ? 0.62 : -0.15;
       human.body.rotation.z = reducedMotion || photo ? 0 : 0.06 * sin((t * PI) / beat);
-      hostMouth.visible = singing;
+      hostMouth.visible = singing && vowel > 0.05;
       hostMouth.scale.set(0.027, 0.012 + 0.022 * vowel, 0.013);
     }
     stage.animate(t, after);

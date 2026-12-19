@@ -20,9 +20,9 @@
 ## 聲音製作與素材
 
 - 使用傳統 Happy Birthday to You 曲調與短句。英文第三句為「Happy birthday dear kitty」，國語第三句尾加「喵」。美國公有領域依據見 [WIPO 的曲調沿革](https://www.wipo.int/en/web/wipo-magazine/articles/in-the-courts-court-confirms-legal-status-of-happy-birthday-to-you-55581) 和 [2016 年法院核准和解說明](https://www.lawfirmalliance.org/uploads/1305.pdf)。未採用第三方演出錄音、商業伴奏或現成編曲。
-- `tools/sing.py` 自製兩份演唱音軌。離線合成音節，透過 Praat PSOLA 編排音高、長短、滑音與顫音，再疊唱、加低聲部與喵聲。伴奏為程式生成的撥弦、低音和打擊樂。合成歌聲聽得出電子音色。遊戲不會執行語音朗讀。
-- 離線聲庫來自 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) 與 [ONNX 版本](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)，模型標示 Apache-2.0。使用 zf_xiaobei、zf_xiaoxiao、af_heart、af_bella。只發行輸出音檔，未散布權重、模型程式或工具。歡呼音由 score.js 的振盪器生成，cheer.mp3 是從同一遊戲音訊匯流排擷取的備援音效。
-- 重製音軌時，把原模型 config.json、ONNX 版 onnx/model_quantized.onnx 和 voices 下的四個 .bin 存在同一個工作目錄，使用 Python、NumPy、SciPy、onnxruntime、praat-parselmouth、imageio-ffmpeg，從該目錄執行 tools/sing.py 的絕對路徑。會更新專案內兩個語言檔。
+- `tools/sing.py` 自製兩份演唱音軌。離線將樂譜的音素長度、音高曲線和力度輸入合成器，逐句演唱。主唱、兩側貓咪、低聲部各有不同的音色、換氣和節拍差異。前奏與句尾的喵聲配合左右嘴型。伴奏是程式合成的三拍子音樂。沒有使用桐桐的聲音。
+- 離線聲庫來自 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) 與 [ONNX 版本](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)，模型標示 Apache-2.0。使用 zf_xiaobei、zf_xiaoyi、zf_xiaoni、zf_xiaoxiao、af_sarah、af_jessica、af_bella、af_river。只發行輸出音檔，未散布權重、模型程式或工具。歡呼音由 score.js 的振盪器生成，cheer.mp3 是從同一遊戲音訊匯流排擷取的備援音效。
+- 重製音軌時，把原模型 config.json、ONNX 版 onnx/model.onnx 和 voices 下的八個 .bin 存在同一個工作目錄，使用 Python、NumPy、SciPy、onnx、onnxruntime、imageio-ffmpeg，從該目錄執行 tools/sing.py 的絕對路徑。合成器在記憶體中改接三個控制輸入，需使用上方連結指定版本的模型。中間音軌快取在工作目錄 takes，輸出更新專案內兩個語言檔。
 
 ## 重測
 
@@ -37,9 +37,15 @@ python tools/choir-playtest.py --webkit
 
 ## 試玩驗證報告
 
-2026-12-19。發布專案 tongtong-choir-lab-913，部署版本 1c038fc0。公開入口和兩支影片、合照、兩個語言檔皆已讀回，影片、照片、歌曲、app.js 與本機封裝逐位元組相同。使用匿名新分頁測試。網站回傳 noindex、nofollow，持有連結者皆能開啟。
+2026-12-19。發布專案 tongtong-choir-lab-913，初版部署版本 1c038fc0。公開入口和兩支影片、合照、兩個語言檔皆已讀回，影片、照片、歌曲、app.js 與本機封裝逐位元組相同。使用匿名新分頁測試。網站回傳 noindex、nofollow，持有連結者皆能開啟。
 
-### 自動測試與交叉審查
+### 第二版配唱
+
+[國語試聽](https://tongtong-choir-lab-913.pages.dev/choir/zh.mp3?v=2) · [英文試聽](https://tongtong-choir-lab-913.pages.dev/choir/en.mp3?v=2)
+
+兩首各 19.8 秒、278,252 B，選歌後才載入。Node 43/43 通過，新增左右貓咪接唱與換氣邊界測試。獨立測試站部署 4db475a5，公開站讀回兩首歌曲、兩支影片、入口與異動程式，均與本機檔案相同。Windows Chrome 100 隻國語、Windows WebKit 35 隻英文都完成字幕、靜音切換、轉向、許願、合照、換語言與退出，沒有站外請求。未用實體 iPad 驗證。
+
+### 初版自動測試與交叉審查
 
 - Node 42/42，包含原本 36 項及新 6 項。新測試涵蓋名單與門檻、35 到 100 各數量扇形間距、兩語字幕與嘴型邊界、靜音與播放時鐘、吹蠟燭後暫停、PNG 分享和取消下載。
 - 獨立程式審查查到歡呼切背景會重跑進場。拆開時間基準後，模擬中斷 10 秒能從 21.24 秒接到 21.25 秒。另修正載入期間仍能切換跟隨目標、CSS 失敗會失去退出按鈕。載入時原頁停用，提供取消按鈕。後續用 HTTP 503 和連點重測。
@@ -48,7 +54,7 @@ python tools/choir-playtest.py --webkit
 - 獨立存檔驗證以空白、v1、v2、兩版並存比對原版，搬移及讀寫結果相同。0 隻和 34 隻分別提示差 35 隻和 1 隻。合成本機與遠端名單去重後門檻正確。35、50、100 隻借用模型的 ID 和座位逐一相同。退出後島主、進度、錢包、棋局、待領養等資料一致。沒有測正式雲端。
 - 公開站複驗，桌面 Chrome 100 隻中文和 Windows WebKit 35 隻英文均完成旋轉、聲音開關、合照、換語言、退出。Chrome 另測音訊中斷、歡呼切背景及 PNG 下載。兩輪瀏覽器觀察均只有站內 GET 和本機資源，localStorage 為空。測試站不會在選歌前抓歌曲，也不會預載示範影片或合照。
 
-### 100 隻桌面量測
+### 初版 100 隻桌面量測
 
 Windows、Chrome 159、RTX 5070 Ti、模擬觸控 1180×820、DPR 2。演出畫布限制為 1439×1000。獨立效能檢查錄得中文全段 119.69 FPS，p95 幀時間 8.5 ms，一幀超過 50 ms。較早一輪以 Chrome 四倍 CPU 降速跑英文為 55.92 FPS。此測法不模擬 Apple GPU 或 iOS 記憶體上限。
 

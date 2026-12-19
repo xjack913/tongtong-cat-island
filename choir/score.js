@@ -5,16 +5,42 @@ const words = {
   zh: ['祝你生日快樂', '祝你生日快樂', '祝你生日快樂，喵！', '祝你生日快樂'],
   en: ['Happy birthday to you', 'Happy birthday to you', 'Happy birthday dear kitty', 'Happy birthday to you'],
 };
+// Seconds in the offline score (tools/sing.py). Negative x is stage left.
+// Each group answers separately, including the intro and the last chord.
+const calls = [
+  [0.61, 0.43, -1],
+  [1.18, 0.405, 1],
+  [2.45, 0.38, -1],
+  [2.73, 0.46, 1],
+  [6.77, 0.405, 1],
+  [10.33, 0.43, -1],
+  [18.04, 0.46, -1],
+  [18.34, 0.38, 1],
+  [18.74, 0.405, -1],
+  [18.78, 0.43, 1],
+];
+const starts = [0, 0.344, 0.6, 1.2, 1.8, 2.4];
+
+export function response(time, side) {
+  for (const [start, duration, wing] of calls) {
+    if (side === wing && time > start && time < start + duration) {
+      return Math.sin((Math.PI * (time - start)) / duration) ** 0.65;
+    }
+  }
+  return 0;
+}
+
 export function score(time, language) {
   const phrase = (time - intro) / intro;
   const line = Math.floor(phrase + 1e-8);
   const lyric = words[language][line] || '';
   if (!lyric) return { lyric, line, mouth: 0 };
-  const local = Math.max(0, (phrase - line) * 6);
-  const notes = [0, 0.61, 1, 2, 3, 4, ...(line === 2 ? [5] : []), 6];
+  const local = Math.max(0, (phrase - line) * intro);
+  const notes = line === 2 ? [...starts, 2.98, 3.51] : [...starts, line === 3 ? 3.5 : 3.38];
   const i = notes.findIndex((n) => n > local) - 1;
+  if (i < 0) return { lyric, line, mouth: 0 };
   const u = (local - notes[i]) / (notes[i + 1] - notes[i]);
-  return { lyric, line, mouth: lyric && i >= 0 ? Math.sin(Math.PI * u) ** 0.46 : 0 };
+  return { lyric, line, mouth: Math.sin(Math.PI * u) ** 0.46 };
 }
 
 // The AudioContext clock advances even when the gain is zero. No fallback timer can drift.
