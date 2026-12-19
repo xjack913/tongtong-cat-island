@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { makeCats, UNLOCK } from '../logic.js';
 import { ownedCats, sanitizeProfile } from '../profile.js';
@@ -44,7 +45,7 @@ test('35 至 100 的所有隊形，保留走道、左右分批入場、無重疊
   }
 });
 
-test('兩首歌都在第 6 拍起唱，四句歌詞、嘴型、結尾一致', async () => {
+test('兩首歌都在第 6 拍起唱，四句歌詞、嘴型、結尾一致', () => {
   assert.equal(score(0, 'en').lyric, '');
   for (let line = 0; line < 4; line++) {
     const t = intro * (line + 1);
@@ -55,11 +56,17 @@ test('兩首歌都在第 6 拍起唱，四句歌詞、嘴型、結尾一致', as
       assert.equal(score(end, lang).lyric, '');
     }
   }
+});
+
+test('兩首歌曲與試聽室選定的 C 版一致，每首不超過 400 kB', async () => {
   const tracks = await Promise.all(
     ['zh', 'en'].map((l) => readFile(new URL('../choir/' + l + '.mp3', import.meta.url))),
   );
-  assert.ok(tracks.every((a) => a.length > 200000 && a.length < 300000));
-  assert.notDeepEqual(tracks[0], tracks[1]);
+  assert.ok(tracks.every((a) => a.length <= 400000));
+  assert.deepEqual(tracks.map((a) => createHash('sha256').update(a).digest('hex')), [
+    '37e7217838824e807f460d10eb18d931f5ead23a453480316718cb2fc0f63c39',
+    '04c5a6f1d1bb3e7c20ce078638fdfbd9a04094f613b3c7bed14358aadc1089a7',
+  ]);
 });
 
 test('靜音不改時間，暫停移除音源，重複繼續只開一條', () => {

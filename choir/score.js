@@ -82,8 +82,11 @@ export function soundtrack(ctx, buffer, audible) {
     },
   };
 }
+// Use a fresh URL for both playback paths when changing the mix.
+const songURL = (lang) => new URL(lang + '.mp3?v=choir-c', import.meta.url);
+
 export async function loadSong(ctx, lang, signal) {
-  const response = await fetch(new URL(lang + '.mp3', import.meta.url), { signal });
+  const response = await fetch(songURL(lang), { signal });
   if (!response.ok) throw Error('track');
   const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
   if (buffer.duration < end - 0.1) throw Error('incomplete');
@@ -126,7 +129,7 @@ export function cheer(ctx, audible, offset = 0) {
 // Some WebKit ports provide media elements without a Web Audio implementation.
 // Begin playback inside the language tap, and use the media playhead for sync.
 export async function mediaSong(lang, signal, audible, interrupted) {
-  const player = new Audio(new URL(lang + '.mp3', import.meta.url));
+  const player = new Audio(songURL(lang));
   let stopped = false,
     paused = false;
   const close = () => {

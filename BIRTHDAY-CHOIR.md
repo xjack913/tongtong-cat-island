@@ -39,9 +39,17 @@ python tools/choir-playtest.py --webkit
 
 2026-12-19。發布專案 tongtong-choir-lab-913，初版部署版本 1c038fc0。公開入口和兩支影片、合照、兩個語言檔皆已讀回，影片、照片、歌曲、app.js 與本機封裝逐位元組相同。使用匿名新分頁測試。網站回傳 noindex、nofollow，持有連結者皆能開啟。
 
-### 第二版配唱
+### C 版分部接唱
 
-[國語試聽](https://tongtong-choir-lab-913.pages.dev/choir/zh.mp3?v=2) · [英文試聽](https://tongtong-choir-lab-913.pages.dev/choir/en.mp3?v=2)
+[100 隻試玩](https://tongtong-choir-lab-913.pages.dev/?cats=100&v=choir-c) · [國語試聽](https://tongtong-choir-lab-913.pages.dev/choir/zh.mp3?v=choir-c) · [英文試聽](https://tongtong-choir-lab-913.pages.dev/choir/en.mp3?v=choir-c)
+
+試玩部署 886ee04b 採用試聽室選定的兩首 C 版原檔。主唱與 11 軌合唱分部進場，另有最多 4 軌哼唱，搭配撥弦、低音和音樂盒。選歌後才下載對應語言，每首 397,484 B，解碼後 19.8 秒。兩種播放方式使用相同版本參數。已用原始快取重製並比對音檔，Node 44/44 通過，包含兩首 C 版的 SHA-256 檢查。
+
+公開網址已核對 35、50、100 隻入口、程式、雙語歌曲與兩支實錄。桌面 Chrome 100 隻國語及 Windows WebKit 35 隻英文都完成字幕、靜音、轉向、吹蠟燭、合照、換語言和退出，沒有站外請求或本機存檔。尚未實測 iPad。這次只替換歌曲、音檔載入網址與兩支實錄，沿用原場景和時間軸。
+
+### 第二版配唱（歷史紀錄）
+
+[國語試聽](https://4db475a5.tongtong-choir-lab-913.pages.dev/choir/zh.mp3) · [英文試聽](https://4db475a5.tongtong-choir-lab-913.pages.dev/choir/en.mp3)
 
 兩首各 19.8 秒、278,252 B，選歌後才載入。Node 43/43 通過，新增左右貓咪接唱與換氣邊界測試。獨立測試站部署 4db475a5，公開站讀回兩首歌曲、兩支影片、入口與異動程式，均與本機檔案相同。Windows Chrome 100 隻國語、Windows WebKit 35 隻英文都完成字幕、靜音切換、轉向、許願、合照、換語言與退出，沒有站外請求。未用實體 iPad 驗證。
 
