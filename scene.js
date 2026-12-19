@@ -5677,6 +5677,8 @@ export function createScene(container, { models, cats: catData, present = null, 
     const instant = !boardReady;
     boardReady = true;
     cats.forEach((cat) => {
+      // 本機排行榜可能有另一張島主卡的成績。保留名次，但不把未領養的貓放上頒獎臺。
+      if (cat.away) return;
       const k = championSlot(cat);
       cat.model.crown.visible = k === 0;
       cat.tagEl.classList.toggle('cat-tag--gold', k === 0);

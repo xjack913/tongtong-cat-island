@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { readMatch } from '../go-match.js';
+import { LEVEL_KEYS, topRecord } from '../logic.js';
+import { jumpGrade, jumpReward, jumpTop, noteJumpTop } from '../profile.js';
 import { applyRemote, award, ownedCats, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile } from '../profile.js';
 
 const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
@@ -272,3 +274,29 @@ for (const adopted of [[], [2], [0, 2]]) {
     assert.deepEqual(Object.values(snapshot.goParked), [round]);
   });
 }
+
+test('換卡重開後，裝置排行榜不會變成另一張卡的破紀錄門檻', async () => {
+  const records = [{ cat: 0, cm: 520, level: 'high', at: 1 }];
+  function reopen(raw) {
+    const profile = sanitizeProfile(raw, 8);
+    runInNewContext(section('  const savedProfile =', '  // 第一次來的人先看島的故事'), {
+      profile, stored: { profile: raw }, hotData: {}, records, LEVEL_KEYS, topRecord, noteJumpTop,
+    });
+    return profile;
+  }
+  const legacy = reopen({ adopted: [0] });
+  assert.equal(ownData(legacy).tops.cat.high, 520);
+  assert.equal(jumpReward('high', jumpGrade(jumpTop(legacy, 'cat', 'high'), 480, false)), 3);
+
+  const target = { status: 200, body: {
+    mine: sanitizeDeviceData({ adopted: [2] }, 8),
+    others: sanitizeDeviceData(null, 8),
+  } };
+  const { go, reloads } = harness({ replies: [target, cloudOK, target] });
+  go.save();
+  await go.restoreCard(nextCode);
+  const next = reopen(reloads[0].profile);
+  assert.equal(ownData(next).tops.cat.high, 0);
+  assert.equal(jumpReward('high', jumpGrade(jumpTop(next, 'cat', 'high'), 480, false)), 20);
+  assert.equal(topRecord(records, 'high').cm, 520);
+});

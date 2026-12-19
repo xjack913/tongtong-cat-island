@@ -393,11 +393,14 @@ function start(hotData = {}, ownsStore = false) {
   // 回家睡覺：開始睡（或上次補電）的時間，0 是醒著。只存在這臺；關掉網頁也照算，下次打開一次補齊
   let sleepAt = Number.isFinite(stored.sleepAt) && stored.sleepAt > 0 ? stored.sleepAt : 0;
   const asleep = () => sleepAt > 0;
-  // 算破紀錄用的跳臺最高成績：舊存檔用現在排行榜上的成績當起點，之後「重新比一次」也不會清掉
-  LEVEL_KEYS.forEach((level) => {
-    const top = topRecord(records, level);
-    if (top) noteJumpTop(profile, 'cat', level, top.cm);
-  });
+  // 排行榜留在這臺裝置，破紀錄獎勵跟著島主卡。只在升級沒有 tops 的舊存檔時回填一次。
+  const savedProfile = hotData.profile || stored.profile;
+  if (!savedProfile?.tops?.cat) {
+    for (const level of LEVEL_KEYS) {
+      const top = topRecord(records, level);
+      if (top) noteJumpTop(profile, 'cat', level, top.cm);
+    }
+  }
 
   // 第一次來的人先看島的故事，看過就不再跳出來
   let storySeen = !!stored.storySeen;
