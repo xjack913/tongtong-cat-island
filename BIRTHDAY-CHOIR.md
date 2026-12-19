@@ -2,7 +2,7 @@
 
 2026-12-19 試玩版，從 `origin/main` 的 `a61f232faa64bada20744fe80d0fdf84c5cb1680` 建立。交付範圍是獨立的 Cloudflare Pages 測試專案。尚未發布到正式島。
 
-[8 隻合唱](https://tongtong-choir-lab-913.pages.dev/?cats=8&v=islands-14) · [14 隻跑步](https://tongtong-choir-lab-913.pages.dev/?cats=14&v=islands-14) · [3 隻領養](https://tongtong-choir-lab-913.pages.dev/?cats=3&island=adopt&v=islands-14) · [35 隻](https://tongtong-choir-lab-913.pages.dev/?cats=35) · [50 隻](https://tongtong-choir-lab-913.pages.dev/?cats=50) · [100 隻](https://tongtong-choir-lab-913.pages.dev/?cats=100)
+[8 隻合唱](https://tongtong-choir-lab-913.pages.dev/?cats=8&v=adopt-20h) · [14 隻跑步](https://tongtong-choir-lab-913.pages.dev/?cats=14&v=adopt-20h) · [3 隻領養](https://tongtong-choir-lab-913.pages.dev/?cats=3&island=adopt&v=adopt-20h) · [35 隻](https://tongtong-choir-lab-913.pages.dev/?cats=35) · [50 隻](https://tongtong-choir-lab-913.pages.dev/?cats=50) · [100 隻](https://tongtong-choir-lab-913.pages.dev/?cats=100)
 
 點「🎂 一起唱生日快樂歌」，再點中文版或 English。唱完等小朋友許願，點蛋糕才吹蠟燭。歡呼後倒數 3、2、1。合照可儲存、再唱、換語言或回到表演區。iPad 建議橫放，照片可長按。右側切換隻數會重新開島，試玩資料隨頁面重置。
 
@@ -39,7 +39,16 @@ python tools/choir-playtest.py --webkit
 
 2026-12-19。發布專案 tongtong-choir-lab-913，初版部署版本 1c038fc0。公開入口和兩支影片、合照、兩個語言檔皆已讀回，影片、照片、歌曲、app.js 與本機封裝逐位元組相同。使用匿名新分頁測試。網站回傳 noindex、nofollow，持有連結者皆能開啟。
 
-### 解鎖與領養費用調整
+### 20 小時試玩版與獨立審查
+
+獨立測試站部署 ae4cf9ef。領養從付款起算 20 小時，含舊版仍在路上的貓。沿用原來的貓咪 ID 和付款時間，已付金額不變。試玩站重整會重置假資料，無法用它跨日續玩。
+
+- 以 a61f232 為基準，在本機瀏覽器攔截全部網路請求。舊版先讀取有待領養訂單的 7 隻假存檔，再用新版重開兩次。模擬差 1 毫秒滿 20 小時、剛滿 20 小時、已過 21 小時，分別保有 7、8、8 隻。原本的花費、日記、棋局、徽章和考試島足跡保留。三個價位共五個數量的新增訂單也驗證過取消、連點、重開和到期。
+- 兩位獨立審查者檢查 a61f232 到 b71e43f 的變更。兩人均發現合唱期間到期的貓必須退出才入島。修正後，選歌時到期可直接加入。許願時到期會維持當首 8 隻，重唱出現 9 隻，離場後顯示新島介紹。已在隔離 Chrome 確認兩個流程，另經獨立複審以模擬回呼確認背景計時器暫停後的重唱。
+- 待試玩後處理。缺少 Web Audio 的瀏覽器在載歌途中切換靜音，可能與實際聲音不同步。曾看過圍棋島介紹的舊玩家，部分新島已可玩，但介紹可能等下次增貓才出現。既有背景賽事若逾時後剛好進場，可能不足七道也能開始。
+- 既有存檔限制。待領養資料只存在該瀏覽器，訂單未完成就換島主卡可能讓貓搬到另一張卡。不同裝置也能各自下單，兩邊都按當時已到島的貓數計價。本次沒有更動存檔格式、換卡或雲端規則，未讀寫真實資料。尚待新版 iPad 試玩，未發布正式站。
+
+### 前版解鎖與領養費用調整
 
 測試站部署 5c0fc3fa。施工中的考試島只開放外圍，不參與解鎖與「全島走透透」徽章計算，原有足跡及已取得徽章保留。16 座可玩島嶼的門檻以 logic.js 的 UNLOCK 為準。表演區 8 隻，田徑場 14 隻。保留首批 3 隻免費、一次一隻及 24 小時等待。新增領養第 4、5 隻每隻 10 枚，第 6～10 隻每隻 25 枚，第 11 隻起每隻 50 枚。按確認時依本機和已同步的貓咪聯集核對報價。已付款訂單不重算。
 

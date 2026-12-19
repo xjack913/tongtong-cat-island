@@ -1595,7 +1595,13 @@ function start(hotData = {}, ownsStore = false) {
       loading.remove();
       sound.solo(true);
       $('app').classList.add('concert');
-      openChoir({ scene, sound, cats, owned, avatar: () => profile.avatar || 'girl',
+      openChoir({ scene, sound, cats,
+        // 每首歌排隊前再查一次，包含背景計時器暫停後直接按重唱的情況。
+        owned: () => {
+          checkArrival();
+          return owned();
+        },
+        avatar: () => profile.avatar || 'girl',
         signal: pending.signal, finish, toggle: () => $('sound-toggle').click() });
     } catch (error) {
       if (!pending.signal.aborted) {
@@ -2742,8 +2748,12 @@ function start(hotData = {}, ownsStore = false) {
     scene.adoptAway(false);
     scene.arrive(index);
     newsLog = recordNews(newsLog, dayKey(), `${cats[index].name}搬來島上了，現在島上有 ${owned().length} 隻貓。`);
-    sound.play('record');
-    showToast(`${cats[index].name}搬來島上了！`, '假扮成貓的人把牠帶回來了');
+    const announce = () => {
+      sound.play('record');
+      showToast(`${cats[index].name}搬來島上了！`, '假扮成貓的人把牠帶回來了');
+    };
+    if (birthday) birthday.signal.addEventListener('abort', announce, { once: true });
+    else announce();
     tallied();
     catsChanged(before);
   }
@@ -2757,7 +2767,9 @@ function start(hotData = {}, ownsStore = false) {
     writeSheets();
     refreshBoards();
     if (!$('adopt-card').hidden) renderAdopt();
-    introduceIslands(owned().length > before ? 1400 : 0);
+    const introduce = () => introduceIslands(owned().length > before ? 1400 : 0);
+    if (birthday) birthday.signal.addEventListener('abort', introduce, { once: true });
+    else introduce();
   }
 
   function introduceIslands(delay) {
@@ -3568,6 +3580,8 @@ function start(hotData = {}, ownsStore = false) {
 
   // 打開的卡片每秒更新一次（貓會走來走去）
   setInterval(() => {
+    // 演出只暫停場景互動。到期照常入島，通知和新島介紹等回到島上再顯示。
+    checkArrival();
     if (birthday) return;
     if (openIslandId) renderIsland();
     if (openCatIndex !== null) {
@@ -3578,7 +3592,6 @@ function start(hotData = {}, ownsStore = false) {
     if (coachOpen) renderCoach();
     sleepTick();
     if (asleep() && !$('home-card').hidden) renderSleep();
-    checkArrival();
     // 貓一直在寫作業：講桌上的張數、改作業卡片上「還有幾張」跟著變
     writeSheets();
     if (learnOpen && !$('learn-card').hidden && sheetIndex >= stack.length) {
