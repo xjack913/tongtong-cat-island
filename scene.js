@@ -647,7 +647,7 @@ export function createScene(container, { models, cats: catData, present = null, 
   }
 
   // ---------- 貓貓領養島：領養屋前面站著一個穿貓裝的人（桐桐說的「假扮成貓的人」） ----------
-  // 他會隨機帶貓來給島主領養；出門去帶貓的那 24 小時，人不在島上，門口掛「出門找貓中」
+  // 他會隨機帶貓來給島主領養；出門去帶貓的時候，人不在島上，門口掛「出門找貓中」
   const adopt = { island: null, frontNode: null, arriveNode: null, person: null, wave: 0, cheer: 0, away: false, awaySign: null };
   function buildAdopt(island) {
     const g = island.group;

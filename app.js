@@ -6,7 +6,7 @@ import {
   ISLANDS, UNLOCK, newlyOpened, needBadge, CAT_ICON, LOCK_ICON,
 } from './logic.js';
 import {
-  adoptionPrice, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
+  adoptionPrice, ADOPT_HOURS, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
 } from './adopt.js';
 import { MATH_UNITS, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js';
 import { LESSONS } from './lessons.js';
@@ -2622,7 +2622,7 @@ function start(hotData = {}, ownsStore = false) {
     const today = ensureOffer();
     const price = adoptionPrice(owned().length);
     $('adopt-say').textContent = today.length
-      ? `今天有這 ${today.length} 隻貓在等新家。一次可以領養 1 隻，要 ${price} 個小魚金幣，我要花 24 小時才會把牠帶回來喔。`
+      ? `今天有這 ${today.length} 隻貓在等新家。一次可以領養 1 隻，要 ${price} 個小魚金幣，我要花 ${ADOPT_HOURS} 小時才會把牠帶回來喔。`
       : '今天的貓都找到家了，明天再來看看吧！';
     today.forEach((index) => {
       const buy = el('button', 'sticker sticker--solid adopt-btn');
@@ -2718,7 +2718,7 @@ function start(hotData = {}, ownsStore = false) {
     track('adopt', { what: cats[index].name });
     tallied();
     renderAdopt();
-    showToast('出發去帶貓了！', `${cats[index].name} 24 小時後會搬來島上`);
+    showToast('出發去帶貓了！', `${cats[index].name} ${ADOPT_HOURS} 小時後會搬來島上`);
     // 說完話才出門
     setTimeout(() => scene.adoptAway(!!pending), 2600);
   });

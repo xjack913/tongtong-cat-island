@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ADOPT_MS, adoptionPrice, arrived, canAdopt, newStarter } from '../adopt.js';
+import { ADOPT_MS, waitText, sanitizePending, adoptionPrice, arrived, canAdopt, newStarter } from '../adopt.js';
 import { ISLANDS, UNLOCK, islandOpen, newlyOpened } from '../logic.js';
 import { ISLAND_IDS, award, ownedCats, sanitizeProfile, seenCount } from '../profile.js';
 
@@ -52,10 +52,15 @@ test('首批免費，之後依本機與已同步的不重複貓數報價，餘�
   assert.equal(canAdopt({ owned: ids(100), coins: 999 }).reason, 'full');
 });
 
-test('已付款的貓沿用原本的 24 小時到島時間，等待時不重複收費', () => {
+test('新舊訂單都從付款起算 20 小時，等待時不重複收費', () => {
   const pending = { cat: 42, at: 1700000000000 };
   const before = { ...pending };
-  assert.equal(ADOPT_MS, 86400000);
+  assert.equal(ADOPT_MS, 72000000);
+  assert.equal(waitText(pending, pending.at), '20 小時');
+  assert.equal(waitText(pending, pending.at + 71999999), '1 分');
+  const restored = sanitizePending(JSON.parse(JSON.stringify(pending)), 100);
+  assert.deepEqual(restored, before);
+  assert.equal(arrived(restored, pending.at + 21 * 3600000), true);
   assert.equal(canAdopt({ owned: ids(4), coins: 100, pending }).reason, 'pending');
   assert.equal(arrived(pending, pending.at + ADOPT_MS - 1), false);
   assert.equal(arrived(pending, pending.at + ADOPT_MS), true);
