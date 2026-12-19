@@ -849,8 +849,21 @@
     font-size: 15px;
   }
 }
-#app:has(.card:not([hidden])) #toast {
+/* 後方跳臺的成績暫時收起，操作卡片的回饋仍要看得到。 */
+#app:has(.card:not([hidden])) #bottom .jump-results {
   visibility: hidden;
+}
+@media (max-width: 899px) {
+  #app:has(.card:not([hidden])) > #toast {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    width: max-content;
+    transform: translateX(-50%);
+    z-index: 32;
+  }
 }
 @media (orientation: landscape) and (max-height: 530px) {
   #app.jumping #dock .toast {

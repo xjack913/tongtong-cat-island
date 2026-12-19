@@ -577,7 +577,9 @@ function start(hotData = {}, ownsStore = false) {
     if (islandRecord) {
       newsLog = recordNews(newsLog, dayKey(), recordJumpNews(name, level.name, info.cm));
       save();
-      if(focus!=='overview' && (!info.tong || info.platform!==focus))showToast('全島新紀錄！', `${name}在${level.name}跳了 ${info.cm} 公分`);
+      if (focus !== 'overview' && (!info.tong || info.platform !== focus) && !document.querySelector('.card:not([hidden])')) {
+        showToast('全島新紀錄！', `${name}在${level.name}跳了 ${info.cm} 公分`);
+      }
       if (!info.tong && info.platform === focus) sound.play('record');
     }
     if (info.tong) {
@@ -1306,7 +1308,8 @@ function start(hotData = {}, ownsStore = false) {
         : { ...profile, ...mergeOwn(ownData(profile), mine) };
       next.asked = true;
       next.cloud = { code, deviceId };
-      const before = switching ? 0 : owned().length;
+      const previousCats = owned();
+      const before = switching ? 0 : previousCats.length;
       applyRemote(next, sanitizeDeviceData(target.body.others, cats.length));
       const fresh = award(next, today);
       if (!save(nextMatch, next, nextParked)) {
@@ -1320,6 +1323,15 @@ function start(hotData = {}, ownsStore = false) {
       profileEditing = false;
       cardAction = null;
       closeRestore();
+      // 換卡已成功存入本機。舊卡的貓可能仍在排隊、比賽或被跟隨，不能只藏起模型。
+      // 只有新卡少了原有島民時才重建場景。重新開島會用新卡做首次同步。
+      if (switching) {
+        const current = new Set(owned());
+        if (previousCats.some((index) => !current.has(index))) {
+          location.reload();
+          return;
+        }
+      }
       if (!$('board-card').hidden) closeCards();
       renderCloudProgress(before, true, fresh);
       if (switching) {
@@ -2924,6 +2936,10 @@ function start(hotData = {}, ownsStore = false) {
 
   function showToast(title, text) {
     const toast = $('toast');
+    // 開著島主卡時，跳臺控制列可能在卡片下面。
+    const dock = $('dock');
+    if (!dock.hidden && !document.querySelector('.card:not([hidden])')) dock.querySelector('.dock__side').appendChild(toast);
+    else if (dock.contains(toast)) $('bottom').before(toast);
     $('toast-title').textContent = title;
     $('toast-text').textContent = text;
     toast.hidden = false;

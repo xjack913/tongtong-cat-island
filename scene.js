@@ -4937,8 +4937,10 @@ export function createScene(container, { models, cats: catData, present = null, 
     // Keep the height badge to the right of the cat as it somersaults.
     for (const stage of platforms) {
       const active = stage === p && airborne;
-      stage.markerTag.visible = !p || stage === p;
-      stage.bestTag.visible = (!p || stage === p) && !active;
+      // CSS2D 會走進隱藏的父物件，名牌要同時檢查開島狀態和是否已有成績。
+      const visible = isOpen(stage.id) && (!p || stage === p);
+      stage.markerTag.visible = visible && stage.marker.visible;
+      stage.bestTag.visible = visible && stage.best.visible && !active;
       stage.markerTag.position.x = active ? 1.18 : 0.62;
     }
     if (airborne && owner.state !== 'air') owner.tag.visible = false;
@@ -5434,7 +5436,7 @@ export function createScene(container, { models, cats: catData, present = null, 
     models?.draw(t);
     clearFlightLane();
     renderer.render(scene, camera);
-    labels.place(camera, camera.position.distanceTo(controls.target), !!platformById[focusId]);
+    labels.place(camera, camera.position.distanceTo(controls.target), !!platformById[focusId] && isOpen(focusId));
     tickScores(t);
     clearSightLines();
     placeNames();

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { readMatch } from '../go-match.js';
-import { applyRemote, award, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile } from '../profile.js';
+import { applyRemote, award, ownedCats, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile } from '../profile.js';
 
 const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
 const oldKey = 'tong-cat-island-v1';
@@ -38,6 +38,7 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
   const profile = sanitizeProfile(legacy.profile, 8);
   award(profile, today);
   const calls = [];
+  const reloads = [];
   const elements = new Map();
   const panel = (id) => {
     if (!elements.has(id)) elements.set(id, { hidden: true });
@@ -50,7 +51,7 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
     section('  let cloudState', "  $('cloud-get').addEventListener"),
     '({ readStore, writeStore, save, syncNow, linkCloud, restoreCard, closeRestore, getMatch: () => match })',
   ].join('\n'), {
-    location: { hostname: preview ? 'localhost' : 'tong.xjack.tw', search: preview ? '?go-preview=8' : '', pathname: '/index.html' },
+    location: { reload: () => reloads.push(JSON.parse(data.get(newKey))), hostname: preview ? 'localhost' : 'tong.xjack.tw', search: preview ? '?go-preview=8' : '', pathname: '/index.html' },
     URLSearchParams, UNLOCK: {},
     localStorage: {
       getItem: (key) => data.get(key) ?? null,
@@ -64,7 +65,7 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
     profileEditing: false, cardAction: null, cats: Array(8),
     crypto: webcrypto, TextEncoder, readMatch, applyRemote, award, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile,
     CLOUD_API: 'https://mock.invalid', SYNC_DELAY: 20000,
-    $: panel, zhuyin: (value) => value, dayKey: () => today, owned: () => [0],
+    $: panel, zhuyin: (value) => value, dayKey: () => today, owned: () => ownedCats(profile),
     setTimeout() {}, clearTimeout() {}, applyName() {}, renderWallet() {}, announceBadges() {},
     renderProfile() {}, renderLearn() {}, closeCards() {}, needMap() {}, updateNav() {},
     syncOwnerButtons() {}, showToast() {}, who() {}, scene: { setOpen() {} },
@@ -76,7 +77,7 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
       return { status, json: async () => response };
     },
   });
-  return { go, data, calls, panel, profile, local: () => JSON.parse(data.get(newKey)), legacy };
+  return { go, data, calls, panel, profile, reloads, local: () => JSON.parse(data.get(newKey)), legacy };
 }
 
 test('the new save migrates the original card and match, then ignores old tabs writing the legacy key', () => {
@@ -254,3 +255,20 @@ test('creating a card and restoring another cannot change identity at the same t
   assert.equal(local().profile.cloud.code, oldCode);
   assert.deepEqual(local().goMatch, round);
 });
+
+for (const adopted of [[], [2], [0, 2]]) {
+  test(`換卡後只在舊貓需要退場時重建島嶼，先保留棋局與新卡名單 [${adopted}]`, async () => {
+    const next = { status: 200, body: {
+      mine: sanitizeDeviceData(null, 8),
+      others: sanitizeDeviceData({ adopted }, 8),
+    } };
+    const { go, local, reloads } = harness({ replies: [next, cloudOK, next, next] });
+    go.save();
+    await go.restoreCard(nextCode);
+    assert.equal(reloads.length, adopted.includes(0) ? 0 : 1);
+    const snapshot = reloads[0] ?? local();
+    assert.equal(snapshot.profile.cloud.code, nextCode);
+    assert.deepEqual(ownedCats(snapshot.profile), adopted);
+    assert.deepEqual(Object.values(snapshot.goParked), [round]);
+  });
+}
