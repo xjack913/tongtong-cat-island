@@ -11,14 +11,14 @@ import { savePhoto } from '../choir/photo.js';
 
 const ids = (n) => Array.from({ length: n }, (_, i) => (37 * i + 7) % 100);
 test('門檻依本機及其他裝置領養聯集，不計重複與無效編號', () => {
-  for (const n of [0, 34, 35, 50, 100]) {
+  for (const n of [0, 7, 8, 14, 34, 35, 50, 100]) {
     const list = ids(n);
     const profile = sanitizeProfile({ adopted: [...list.slice(0, 20), -1, '7', 100, null] }, makeCats().length);
     profile.remote.adopted = list.slice(18);
     const before = JSON.stringify(profile);
     assert.deepEqual(ownedCats(profile), list);
-    assert.equal(ownedCats(profile).length >= UNLOCK.stage, n >= 35);
-    if (n >= 35)
+    assert.equal(ownedCats(profile).length >= UNLOCK.stage, n >= 8);
+    if (n >= 8)
       assert.deepEqual(
         arrange(ownedCats(profile)).seats.map((s) => s.id),
         list,
@@ -29,8 +29,8 @@ test('門檻依本機及其他裝置領養聯集，不計重複與無效編號',
   assert.throws(() => arrange(ids(101)));
 });
 
-test('35 至 100 的所有隊形，保留走道、左右分批入場、無重疊臉部中心', () => {
-  for (let n = 35; n <= 100; n++) {
+test('8 至 100 的所有隊形，保留走道、左右分批入場、無重疊臉部中心', () => {
+  for (let n = 8; n <= 100; n++) {
     const { seats } = arrange(ids(n));
     assert.equal(new Set(seats.map((s) => s.id)).size, n);
     const projected = (s) => s.y * Math.cos(tilt) - s.z * Math.sin(tilt);
@@ -41,7 +41,7 @@ test('35 至 100 的所有隊形，保留走道、左右分批入場、無重疊
         assert.ok(Math.abs(s.x - prev.x) > 0.59 || Math.abs(projected(s) - projected(prev)) > 0.58);
     }
     assert.deepEqual(new Set(seats.map((s) => s.side)), new Set([-1, 1]));
-    assert.ok(new Set(seats.map((s) => s.delay)).size >= 10);
+    assert.ok(new Set(seats.map((s) => s.delay)).size >= Math.min(n / 2, 10));
   }
 });
 

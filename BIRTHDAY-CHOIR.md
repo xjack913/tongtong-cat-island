@@ -2,7 +2,7 @@
 
 2026-12-19 試玩版，從 `origin/main` 的 `a61f232faa64bada20744fe80d0fdf84c5cb1680` 建立。交付範圍是獨立的 Cloudflare Pages 測試專案。尚未發布到正式島。
 
-[35 隻](https://tongtong-choir-lab-913.pages.dev/?cats=35) · [50 隻](https://tongtong-choir-lab-913.pages.dev/?cats=50) · [100 隻](https://tongtong-choir-lab-913.pages.dev/?cats=100)
+[8 隻合唱](https://tongtong-choir-lab-913.pages.dev/?cats=8&v=islands-14) · [14 隻跑步](https://tongtong-choir-lab-913.pages.dev/?cats=14&v=islands-14) · [3 隻領養](https://tongtong-choir-lab-913.pages.dev/?cats=3&island=adopt&v=islands-14) · [35 隻](https://tongtong-choir-lab-913.pages.dev/?cats=35) · [50 隻](https://tongtong-choir-lab-913.pages.dev/?cats=50) · [100 隻](https://tongtong-choir-lab-913.pages.dev/?cats=100)
 
 點「🎂 一起唱生日快樂歌」，再點中文版或 English。唱完等小朋友許願，點蛋糕才吹蠟燭。歡呼後倒數 3、2、1。合照可儲存、再唱、換語言或回到表演區。iPad 建議橫放，照片可長按。右側切換隻數會重新開島，試玩資料隨頁面重置。
 
@@ -15,7 +15,7 @@
 - `choir/seats.js` 計算扇形階梯。`concert.js` 用暫時的關節驅動同一套花色與五官，演出使用低面數版本，拍照改用原網格。影子、嘴型、星星、彩紙各用 InstancedMesh。`stage.js` 以現有 Parts 組合舞臺。
 - `show.js` 處理選歌、重播、失敗與退出。`score.js` 讀音訊時間，前奏 3.6 秒，四句各 3.6 秒，含尾奏共 19.8 秒。Web Audio 無法使用時改讀 HTMLAudioElement 的播放位置。`finale.js` 讓許願不限時，背景時間不計入倒數。
 - `photo.js` 只繪製 Three.js 場景與祝福，輸出 2560 × 1600 的 PNG。按儲存才會呼叫分享或下載。演出照片在頁內持有，離開或重唱時釋放。上面的示範檔是以假資料另外產生的靜態檔。
-- 試玩封裝固定開啟 CHOIR_TEST，預設 100 隻，取互質步長 37 打散的真實模型 ID。0、34 可查門檻。測試版略過存檔讀寫、同存檔分頁鎖、排行更新與入口、天氣、GA、表單回報、島主卡雲端連線。靜態站不含 Worker、D1、CNAME 或正式 API 路徑。Three.js 0.160.0 連同 MIT 授權放在測試站同源目錄。一般版單靠網址參數無法啟用試玩存檔。
+- 試玩封裝固定開啟 CHOIR_TEST，預設 8 隻，附 100 枚試玩金幣，取互質步長 37 打散的真實模型 ID。右側可選 0、3～14、34、35、50 和 100 隻。14 隻直接開田徑場，少於 8 隻或加上 island=adopt 時開領養島。測試版略過存檔讀寫、同存檔分頁鎖、排行更新與入口、天氣、GA、表單回報、島主卡雲端連線。靜態站不含 Worker、D1、CNAME 或正式 API 路徑。Three.js 0.160.0 連同 MIT 授權放在測試站同源目錄。一般版單靠網址參數無法啟用試玩存檔。
 
 ## 聲音製作與素材
 
@@ -38,6 +38,14 @@ python tools/choir-playtest.py --webkit
 ## 試玩驗證報告
 
 2026-12-19。發布專案 tongtong-choir-lab-913，初版部署版本 1c038fc0。公開入口和兩支影片、合照、兩個語言檔皆已讀回，影片、照片、歌曲、app.js 與本機封裝逐位元組相同。使用匿名新分頁測試。網站回傳 noindex、nofollow，持有連結者皆能開啟。
+
+### 解鎖與領養費用調整
+
+測試站部署 5c0fc3fa。施工中的考試島只開放外圍，不參與解鎖與「全島走透透」徽章計算，原有足跡及已取得徽章保留。16 座可玩島嶼的門檻以 logic.js 的 UNLOCK 為準。表演區 8 隻，田徑場 14 隻。保留首批 3 隻免費、一次一隻及 24 小時等待。新增領養第 4、5 隻每隻 10 枚，第 6～10 隻每隻 25 枚，第 11 隻起每隻 50 枚。按確認時依本機和已同步的貓咪聯集核對報價。已付款訂單不重算。
+
+- Node 48/48 通過。空白、領養改版前、v1、v2 及兩版並存的隔離假存檔，啟動後資料和 origin/main 對照相同。另用 3、4、5、9、10 隻的假存檔驗證報價、取消、連點、重載和模擬一天後到島，只扣款一次。
+- 公開站 Windows Chrome 國語和 Windows WebKit 英文均用 8 隻完成演唱、許願、合照、退出。Chrome 驗證 PNG 2560 × 1600。14 隻時，Chrome 七隻貓參賽，WebKit 島主加入並加速，兩場都完成並顯示名次。從試玩選單可見到能開始比賽，這兩次分別約 5.9 秒與 6.2 秒。另以含三位跳高冠軍的隔離假存檔，先逛島 14.5 秒再進田徑場，約 7.1 秒排滿七道並完成比賽。此版本未用實體 iPad 驗證。
+- 測試站只用假資料，切換隻數或重整會重置。歷史驗證中的 35 隻門檻適用於更動前。
 
 ### C 版分部接唱
 

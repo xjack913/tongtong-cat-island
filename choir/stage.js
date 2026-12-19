@@ -38,7 +38,7 @@ function star(b, x, y, z, r, color) {
 function sign(world, lang, y, z, span, clay) {
   const b = new Parts(),
     en = lang === 'en';
-  const w = Math.min(span * 1.16, en ? 6.4 : 5.3),
+  const w = Math.min(Math.max(span * 1.16, en ? 4.85 : 4.28), en ? 6.4 : 5.3),
     h = 1.04;
   b.box(0xb54359, 0, 0, 0, w + 0.2, h + 0.18, 0.27, 0.129);
   b.box(gold, 0, 0.03, 0.06, w + 0.11, h + 0.09, 0.23, 0.109);
@@ -68,7 +68,7 @@ function sign(world, lang, y, z, span, clay) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   const material = new T.MeshBasicMaterial({ map, transparent: true, toneMapped: false });
-  put(root, new T.Mesh(new T.PlaneGeometry(w - 1.46, 0.93), material), 0, 0.031, 0.223);
+  put(root, new T.Mesh(new T.PlaneGeometry(w - 1.46, Math.min(0.93, (w - 1.46) / 4.35)), material), 0, 0.031, 0.223);
 }
 
 function cake(b, z) {
@@ -110,7 +110,7 @@ export function buildStage(world, plan, lang, reduced, small) {
     clay = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   const back = -(rows - 1) * depth - 1.27,
     height = (rows - 1) * rise + 1.99;
-  const radius = edge + 0.65;
+  const radius = Math.max(edge + 0.65, 3.27);
   // The front edge curves towards the audience at the wings.
   for (let row = 0; row < rows; row++) {
     const h = row * rise + 0.21,

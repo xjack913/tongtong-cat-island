@@ -37,11 +37,11 @@ export const ISLANDS = [
   { id: 'go', kind: 'go', name: '圍棋島', ring: 0.78, outline: [[455, 1084], [478, 1001], [597, 982], [665, 1039], [638, 1132], [568, 1154], [478, 1146]] },
 ];
 
-// 島上要有幾隻貓，這座島才會開放（照桐桐設計圖上每座島旁邊寫的數字）。
+// 只列可玩的島。施工中的考試島保留外圍，不計入解鎖進度。
 // 還沒有貓也能回島主之家或去貓貓領養島。貓貓之家仍要 3 隻貓。
 export const UNLOCK = {
-  adopt: 0, home: 3, park1: 0, learn: 3, low: 3, shop: 4, exam: 4, combo: 5, mid: 7,
-  go: 8, diary: 10, boxes: 15, high: 20, rank: 25, park2: 30, stage: 35, track: 40,
+  adopt: 0, home: 3, park1: 0, learn: 3, low: 3, shop: 4, diary: 4, combo: 5,
+  go: 6, mid: 7, stage: 8, boxes: 9, park2: 10, high: 11, rank: 12, track: 14,
 };
 
 export function catsNeeded(id) {
@@ -49,7 +49,7 @@ export function catsNeeded(id) {
 }
 
 export function islandOpen(id, catCount) {
-  return catCount >= catsNeeded(id);
+  return Object.hasOwn(UNLOCK, id) && catCount >= catsNeeded(id);
 }
 
 // 小圖示（網頁上的名牌、按鈕用）：貓臉、鎖頭、作業紙

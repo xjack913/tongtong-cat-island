@@ -855,8 +855,10 @@
 <script type="importmap">
 {
   "imports": {
-    "./logic.js": "./logic.js?v=home-0",
-    "./scene.js": "./scene.js?v=choir-1",
+    "./logic.js": "./logic.js?v=islands-14",
+    "./adopt.js": "./adopt.js?v=islands-14",
+    "./profile.js": "./profile.js?v=islands-14",
+    "./scene.js": "./scene.js?v=islands-14",
     "./map-labels.js": "./map-labels.js?v=toys-13",
     "./avatar.js": "./avatar.js?v=toys-13",
     "./weather-scene.js": "./weather-scene.js?v=toys-13",
@@ -894,10 +896,7 @@
 <div class="app" id="app">
   <div class="scene" id="scene" role="img" aria-label="桐桐貓貓島 3D 地圖：中間是貓貓之家，左上是高階跳臺、上面中間是表演區、右上是中階跳臺和多多紙箱區、右邊是低階跳臺和日記區，最左上角是有黑板的學習數學島，下面有魚池公園和合體公園，左下是排行榜島，下面中間是島主之家，最下面是有七條跑道的跑步田徑場島，它的左邊是有條紋遮陽棚攤子的貓貓商店，島和島之間用木板橋連起來，島上全都是貓，還有一隻綁頭帶、兩腳走路的貓貓教練，和一隻戴眼鏡的貓貓老師；貓貓商店有一位小女孩店員。"></div>
 
-  <select id="choir-count" aria-label="試玩貓咪數量" hidden>
-    <option value="0">0 隻</option><option value="34">34 隻</option>
-    <option value="35">35 隻</option><option value="50">50 隻</option><option value="100">100 隻</option>
-  </select>
+  <select id="choir-count" aria-label="試玩貓咪數量" hidden></select>
   <header class="hud">
     <div class="hud__top">
     <div class="plate">
@@ -1079,7 +1078,7 @@
       <p>這座島是照桐桐自己畫的設計圖做的，在桐爸的幫忙下，變成一座真的可以玩的島，開放給大家一起來玩。</p>
     </section>
     <ul class="help-list">
-      <li><span class="help-icon" aria-hidden="true">領</span><span><b>貓貓領養島</b>一開始島上沒有貓。假扮成貓的人會先給你 3 隻，每隻有一顆骰子，可以重骰一次換一隻。之後每天有 3 隻貓可以領養，一次選 1 隻、要 50 個小魚金幣，他要 24 小時才會把貓帶回來。島上最多 100 隻，領養的貓不能換，要照顧牠一輩子。</span></li>
+      <li><span class="help-icon" aria-hidden="true">領</span><span><b>貓貓領養島</b>一開始島上沒有貓。假扮成貓的人會先給你 3 隻，每隻有一顆骰子，可以重骰一次換一隻。之後每天有 3 隻貓可以領養，一次選 1 隻，等 24 小時就會到家。第 4、5 隻各要 10 個小魚金幣，第 6～10 隻各要 25 個，第 11 隻起各要 50 個。島上最多 100 隻，領養的貓不能換，要照顧牠一輩子。</span></li>
       <li><span class="help-icon" aria-hidden="true">開</span><span><b>貓越多，島越多</b>還沒開放的島用柵欄圍起來，裡面在施工，看不出來是什麼島。名牌上的貓臉和數字，是島上現在有幾隻貓、要幾隻才會開放。外圍的步道和橋還是可以走。貓夠多了就會蓋好，假扮成貓的人會介紹這座島。</span></li>
       <li data-need="park1"><span class="help-icon" aria-hidden="true">家</span><span><b>島主之家</b>這是你的家。回到島上會先來這裡，聽最近島上的新鮮事，還可以選島主的樣子：大人、小孩、男生、女生，或是貓。想照原本的方式玩，就按「在家看島」，島主會待在家裡。</span></li>
       <li data-need="park1"><span class="help-icon" aria-hidden="true">走</span><span><b>出門逛島</b>按「出門逛島」或「跟著島主走」，點地上島主就走過去，也可以推左下角的搖桿走路。點貓貓可以跟牠聊天、摸摸牠。</span></li>
@@ -1093,7 +1092,7 @@
       <li data-need="low"><span class="help-icon" aria-hidden="true">3</span><span><b>能量條要抓時機</b>低階一直按住就會滿<span data-need="mid">；<span data-need="high">中階和高階</span><span data-need="mid" data-hide="high">中階</span>的能量條會上上下下，最滿的時候放開跳最高</span>。</span></li>
       <li data-need="low"><span class="help-icon" aria-hidden="true">4</span><span><b>完美跳會翻跟斗</b>能量條碰到黃色那一段放開，貓貓會在空中翻一圈。</span></li>
       <li data-need="rank"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10v6a5 5 0 0 1-10 0zM11 14h2v3h3v4H8v-4h3z"/></svg></span><span><b>排行榜</b>可以看跳高<span data-need="track">，也可以看跑步</span>。每隻貓只算牠跳最高<span data-need="track">、跑最快</span>的那一次。頒獎臺上站的是這次跳最高的前三名，第一名戴皇冠。</span></li>
-      <li data-need="stage"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5l11-2v13.2a3 3 0 1 1-2-2.8V6.1l-7 1.3v10.3a3 3 0 1 1-2-2.8z"/></svg></span><span><b>表演區</b>點轉圈圈、揮手、翻跟斗、唱歌，臺上的貓就會表演；按拍手，臺下的貓一起拍。</span></li>
+      <li data-need="stage"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5l11-2v13.2a3 3 0 1 1-2-2.8V6.1l-7 1.3v10.3a3 3 0 1 1-2-2.8z"/></svg></span><span><b>表演區</b>點轉圈圈、揮手、翻跟斗、唱歌，臺上的貓就會表演；按拍手，臺下的貓一起拍。點生日蛋糕，就可以跟全島貓咪唱生日快樂歌、許願和拍照。</span></li>
       <li data-need="diary"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>日記區</b>貓貓會把今天做的事寫成日記。按貓掌幫日記蓋掌印，按「唸給我聽」就會唸出來。</span></li>
       <li data-need="track"><span class="help-icon" aria-hidden="true">7</span><span><b>跑步田徑場島</b>七隻貓各站一條跑道，到齊後按「開始比賽」，跑一圈看誰第一名。跑道外面的草場，也常有貓跑來跑去。</span></li>
       <li data-need="learn"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 3.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9.4 19.6 4 21l1.4-5.4z"/></svg></span><span><b>學習數學島</b>點黑板，戴眼鏡的貓貓老師會上課，教一年級上學期的 9 個單元。島上的貓會自己一直來寫作業，寫好的放在講桌上，貓越多寫越快。點老師或講台就改作業，一次最多改 10 張，你當老師按「寫對了」或「寫錯了」，改錯了老師會提醒你。</span></li>
@@ -1690,6 +1689,6 @@
   <template id="badge-paw"><svg class="badge__icon" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></template>
 </div>
 
-<script type="module" src="app.js?v=choir-1"></script>
+<script type="module" src="app.js?v=islands-14"></script>
 </body>
 </html>

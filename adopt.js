@@ -1,12 +1,17 @@
 // 貓貓領養島的規則（照桐桐寫的規則稿）。瀏覽器和 Node 共用的純邏輯，不碰畫面。
 // - 一開始島上一隻貓都沒有。假扮成貓的人隨機給 3 隻，每隻有一顆骰子，可以重骰一次換一隻，按確定之後就住上島。
-// - 之後每天有 3 隻貓可以領養，一次只能選 1 隻，要 50 個小魚金幣。假扮成貓的人要花 24 小時才會把貓帶回來，
+// - 之後每天有 3 隻貓可以領養，一次只能選 1 隻，價格依照領養順序。假扮成貓的人要花 24 小時才會把貓帶回來，
 //   帶回來之前不能再領養。
 // - 島上最多 100 隻。領養的貓不能換、也不會離開，要照顧牠一輩子。
 
 export const STARTER_COUNT = 3;
 export const OFFER_COUNT = 3;
-export const ADOPT_PRICE = 50;
+// 以島上已領養的總數計價。第一批免費，已經在路上的貓不重新收費。
+export function adoptionPrice(ownedCount) {
+  if (ownedCount < STARTER_COUNT) return 0;
+  if (ownedCount < 5) return 10;
+  return ownedCount < 10 ? 25 : 50;
+}
 export const ADOPT_MS = 24 * 60 * 60 * 1000;
 export const ISLAND_MAX = 100;
 
@@ -93,6 +98,7 @@ export function waitText(pending, now) {
 export function canAdopt({ owned, pending, coins }) {
   if (pending) return { ok: false, reason: 'pending' };
   if (owned.length >= ISLAND_MAX) return { ok: false, reason: 'full' };
-  if (coins < ADOPT_PRICE) return { ok: false, reason: 'coins' };
-  return { ok: true };
+  const price = adoptionPrice(owned.length);
+  if (coins < price) return { ok: false, reason: 'coins', price };
+  return { ok: true, price };
 }

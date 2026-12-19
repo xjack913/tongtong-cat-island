@@ -6,7 +6,7 @@ import {
   ISLANDS, UNLOCK, newlyOpened, needBadge, CAT_ICON, LOCK_ICON,
 } from './logic.js';
 import {
-  ADOPT_PRICE, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
+  adoptionPrice, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
 } from './adopt.js';
 import { MATH_UNITS, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js';
 import { LESSONS } from './lessons.js';
@@ -30,7 +30,7 @@ const PREVIEW_CATS = { '0': 0, '7': 7, '8': 8, '40': 40, win: 8 };
 // Only the isolated static preview build enables the disposable choir fixture.
 const CHOIR_TEST = false;
 const PREVIEW = CHOIR_TEST || Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
-const testCount = CHOIR_TEST ? Number(new URLSearchParams(location.search).get('cats') ?? 100) : null;
+const testCount = CHOIR_TEST ? Number(new URLSearchParams(location.search).get('cats') ?? 8) : null;
 const LEGACY_STORE_KEY = 'tong-cat-island-v1';
 const STORE_KEY = CHOIR_TEST ? 'choir-sandbox' : PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
 const RING = 2 * Math.PI * 54;
@@ -78,7 +78,7 @@ const ISLAND_INTRO = {
   high: '這是最高的跳臺，能量條跑很快，看準最滿的時候再放開。玩一次要 10 個電。',
   rank: '看看哪隻貓跳最高、跑最快。跳最高的前三名，還會站上頒獎臺。',
   park2: '池子裡有錦鯉游來游去，貓貓最愛坐在池邊看魚，跳累了也會來這裡發呆。',
-  stage: '可以叫臺上的貓轉圈圈、揮手、翻跟斗、唱歌，也可以幫牠拍手。',
+  stage: '可以叫臺上的貓轉圈圈、揮手、翻跟斗，也可以和全島的貓一起唱生日快樂歌！',
   track: '七隻貓各站一條跑道，到齊了按「開始比賽」就開跑。島主也可以一起跑！',
 };
 const ISLAND_NAME = Object.fromEntries(ISLANDS.map((island) => [island.id, island.name]));
@@ -110,11 +110,11 @@ function track(name, params = {}) {
 
 function readStore() {
   if (CHOIR_TEST) {
-    const n = [0, 34, 35, 50, 100].includes(testCount) ? testCount : 100;
+    const n = Number.isInteger(testCount) && testCount >= 0 && testCount <= 100 ? testCount : 8;
     return {
       adoptV: 1, storySeen: true, bridgeSeen: true,
       introduced: Object.keys(UNLOCK).filter(id => UNLOCK[id] <= n),
-      profile: { asked: true, avatar: 'girl', adopted: Array.from({ length: n }, (_, i) => (i * 37 + 7) % 100) },
+      profile: { asked: true, avatar: 'girl', counts: { coinsIn: 100 }, adopted: Array.from({ length: n }, (_, i) => (i * 37 + 7) % 100) },
     };
   }
   try {
@@ -430,7 +430,7 @@ function start(hotData = {}, ownsStore = false) {
     && o.cats.every((i) => Number.isInteger(i) && i >= 0 && i < cats.length) && new Set(o.cats).size === o.cats.length;
   let offer = offerOk(stored.offer) ? { day: stored.offer.day, cats: stored.offer.cats.slice() } : null;
   let introduced = Array.isArray(stored.introduced)
-    ? stored.introduced.filter((id) => Object.hasOwn(UNLOCK, id))
+    ? stored.introduced.filter((id) => Object.hasOwn(UNLOCK, id) || CONSTRUCTION.has(id))
     : (owned().length ? Object.keys(UNLOCK).filter((id) => owned().length >= UNLOCK[id]) : []);
   const opened = (id) => !(id in UNLOCK) || owned().length >= UNLOCK[id];
   // 每座島還要幾隻貓才開
@@ -505,7 +505,7 @@ function start(hotData = {}, ownsStore = false) {
     models,
     cats,
     present: owned(),
-    open: Object.keys(UNLOCK).filter(opened),
+    open: ISLANDS.filter((island) => opened(island.id)).map((island) => island.id),
     reducedMotion,
     hooks: {
       onJump,
@@ -920,7 +920,7 @@ function start(hotData = {}, ownsStore = false) {
   // 名字會出現在哪裡都由這裡換：工具列、招牌下面、改作業的標題、排行榜的說明
   function applyName() {
     $('profile-label').textContent = profile.name || '島主卡';
-    $('plate-sub').textContent = CHOIR_TEST ? '合唱試玩・' + owned().length + ' 隻貓' : PREVIEW ? '圍棋測試・' + PREVIEW_CATS[PREVIEW_CASE] + ' 隻貓'
+    $('plate-sub').textContent = CHOIR_TEST ? '試玩・' + owned().length + ' 隻貓' : PREVIEW ? '圍棋測試・' + PREVIEW_CATS[PREVIEW_CASE] + ' 隻貓'
       : profile.name ? `島主：${profile.name}` : '領養貓貓，一起玩的島';
     scene.setOwnerName(who());
     scene.setOwnerLook(profile.avatar);
@@ -1448,7 +1448,7 @@ function start(hotData = {}, ownsStore = false) {
     if (item.level) button.append(el('span', 'nav-chip__stars', starsText(item.level)));
     button.append(el('span', 'nav-chip__name', item.label));
     // 還沒開放的島：鈕上加一個鎖和還要幾隻貓
-    if (item.id in UNLOCK) {
+    if (item.id in UNLOCK || CONSTRUCTION.has(item.id)) {
       const need = el('small', 'nav-chip__need');
       need.hidden = true;
       button.append(need);
@@ -2620,16 +2620,17 @@ function start(hotData = {}, ownsStore = false) {
       return;
     }
     const today = ensureOffer();
+    const price = adoptionPrice(owned().length);
     $('adopt-say').textContent = today.length
-      ? `今天有這 ${today.length} 隻貓在等新家。一次可以領養 1 隻，要 ${ADOPT_PRICE} 個小魚金幣，我要花 24 小時才會把牠帶回來喔。`
+      ? `今天有這 ${today.length} 隻貓在等新家。一次可以領養 1 隻，要 ${price} 個小魚金幣，我要花 24 小時才會把牠帶回來喔。`
       : '今天的貓都找到家了，明天再來看看吧！';
     today.forEach((index) => {
       const buy = el('button', 'sticker sticker--solid adopt-btn');
       buy.type = 'button';
       buy.innerHTML = COIN;
-      buy.append(el('b', '', String(ADOPT_PRICE)), el('span', '', '領養'));
-      buy.setAttribute('aria-label', `領養${cats[index].name}，要 ${ADOPT_PRICE} 個小魚金幣`);
-      if (coins(profile) < ADOPT_PRICE) buy.classList.add('is-short');
+      buy.append(el('b', '', String(price)), el('span', '', '領養'));
+      buy.setAttribute('aria-label', `領養${cats[index].name}，要 ${price} 個小魚金幣`);
+      if (coins(profile) < price) buy.classList.add('is-short');
       buy.addEventListener('click', () => askAdopt(index));
       list.append(adoptItem(index, buy));
     });
@@ -2676,17 +2677,20 @@ function start(hotData = {}, ownsStore = false) {
   });
 
   function askAdopt(index) {
-    const check = canAdopt({ owned: owned(), pending, coins: coins(profile) });
+    const list = owned();
+    if (list.includes(index)) return renderAdopt();
+    const check = canAdopt({ owned: list, pending, coins: coins(profile) });
+    const { price } = check;
     if (!check.ok) {
       if (check.reason === 'coins') {
-        $('adopt-say').textContent = `小魚金幣還不夠喔！領養一隻要 ${ADOPT_PRICE} 個，現在有 ${coins(profile)} 個。去跳臺跳一跳、改改作業，就可以賺小魚金幣。`;
+        $('adopt-say').textContent = `小魚金幣還不夠喔！領養一隻要 ${price} 個，現在有 ${coins(profile)} 個。去跳臺跳一跳、改改作業，就可以賺小魚金幣。`;
         track('adopt_short', { what: 'coins' });
       }
       sound.play('pop');
       return;
     }
-    adoptAsk = index;
-    $('adopt-confirm-text').textContent = `要領養${cats[index].name}嗎？要 ${ADOPT_PRICE} 個小魚金幣。領養了就不能換，要照顧牠一輩子喔！`;
+    adoptAsk = { index, price };
+    $('adopt-confirm-text').textContent = `要領養${cats[index].name}嗎？要 ${price} 個小魚金幣。領養了就不能換，要照顧牠一輩子喔！`;
     $('adopt-confirm').hidden = false;
     $('adopt-confirm').scrollIntoView({ block: 'nearest' });
   }
@@ -2695,15 +2699,20 @@ function start(hotData = {}, ownsStore = false) {
     $('adopt-confirm').hidden = true;
   });
   $('adopt-yes').addEventListener('click', () => {
-    const index = adoptAsk;
+    if (!adoptAsk) return;
+    const { index, price } = adoptAsk;
     adoptAsk = null;
-    if (index === null || !canAdopt({ owned: owned(), pending, coins: coins(profile) }).ok) {
+    // 等待確認時可能收到其他裝置的領養資料，不可按舊的報價直接扣款。
+    const list = owned();
+    const check = canAdopt({ owned: list, pending, coins: coins(profile) });
+    if (!check.ok || list.includes(index) || check.price !== price || !ensureOffer().includes(index)) {
       renderAdopt();
+      showToast('領養資料更新了', '請再選一次貓貓');
       return;
     }
-    bump(profile, 'coinsOut', ADOPT_PRICE);
+    bump(profile, 'coinsOut', price);
     pending = { cat: index, at: Date.now() };
-    walletPop(`小魚金幣 －${ADOPT_PRICE}`, true);
+    walletPop(`小魚金幣 －${price}`, true);
     sound.play('stamp');
     scene.adoptSay(`我去帶${cats[index].name}回來！`, true);
     track('adopt', { what: cats[index].name });
@@ -3608,9 +3617,14 @@ function start(hotData = {}, ownsStore = false) {
   if (CHOIR_TEST) {
     const picker = $('choir-count');
     picker.hidden = false;
-    picker.value = owned().length;
+    const count = owned().length;
+    const choices = new Set([0, ...Array.from({ length: 12 }, (_, i) => i + 3), 34, 35, 50, 100, count]);
+    for (const n of [...choices].sort((a, b) => a - b)) picker.add(new Option(n + ' 隻', n));
+    picker.value = count;
     picker.onchange = () => location.search = '?cats=' + picker.value;
-    goIsland('stage', true, true);
+    const tryAdopt = new URLSearchParams(location.search).get('island') === 'adopt';
+    const startIsland = tryAdopt || !opened('stage') ? 'adopt' : count === UNLOCK.track ? 'track' : 'stage';
+    goIsland(startIsland, true, true);
   } else if (!storySeen) {
     openStory();
   } else if (!bridgeSeen) {

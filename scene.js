@@ -2262,6 +2262,21 @@ export function createScene(container, { models, cats: catData, present = null, 
         speed = Math.max(speed, vacant ? cat.runIn : 2.8);
       }
     }
+    // 點進田徑場後，沿原本的橋和步道趕到入口，再放慢腳步排隊。
+    if (race.user && race.phase === 'gather' && cat.race && (cat === owner ? race.ownerIn : isRunner(cat))) {
+      if (cat.race.route !== cat.path) {
+        cat.race.route = cat.path;
+        let distance = cat.pos.distanceTo(cat.path[cat.pi]);
+        for (let i = cat.pi + 1; i < cat.path.length; i++) distance += cat.path[i - 1].distanceTo(cat.path[i]);
+        const liningUp = cat.node === race.gateNode;
+        cat.race.arrivalSpeed = Math.min(liningUp ? 4 : 18, distance / (liningUp ? 1.2 : 3.5));
+      }
+      speed = Math.max(speed, cat.race.arrivalSpeed);
+    } else if (needsRunners() && cats[cat.index] === cat && cat.state === 'walk'
+      && cat.purpose !== 'climb' && cat.purpose !== 'climbStage' && championSlot(cat) === null) {
+      // 先沿原路走完，讓入座、排隊等回呼正常結束，再由 fillLanes 招募。
+      speed = Math.max(speed, 12);
+    }
     cat.travellingFast = speed > 1.3;
     if (cat.path?.[cat.pi]?.carton) {
       parcelFlight(cat, dt);
@@ -2400,6 +2415,10 @@ export function createScene(container, { models, cats: catData, present = null, 
     cat.spinY = 0;
     if (championSlot(cat) !== null) {
       goPodium(cat);
+      return;
+    }
+    if (needsRunners() && !isRunner(cat)) {
+      idle(cat, 0.5, 1, 'stand');
       return;
     }
     const userPlatform = platforms.find((p) => p.user);
@@ -2781,7 +2800,24 @@ export function createScene(container, { models, cats: catData, present = null, 
   const freeToRace = (c) => (c.state === 'idle' || c.state === 'rest') && c.model.root.visible && championSlot(c) === null
     && !(c.spot && ['diary', 'audience', 'study'].includes(c.spot.kind));
 
+  // 島民少時，光等閒逛的貓不一定能湊滿七條跑道。只找能安全離開原位的貓。
+  function needsRunners() {
+    return race.user && race.phase === 'gather' && race.runners.length + (race.ownerIn ? 1 : 0) < TRACK.lanes;
+  }
+
+  function canJoinRace(cat) {
+    if (cat.away || isRunner(cat) || championSlot(cat) !== null) return false;
+    if (freeToRace(cat)) return true;
+    return race.user && (cat.state === 'rest' || cat.state === 'queue' || cat.state === 'inside');
+  }
+
   function sendToLane(cat, lane) {
+    if (cat.state === 'queue') {
+      const platform = platformById[cat.platform];
+      platform.queue = platform.queue.filter((i) => i !== cat.index);
+      cat.platform = null;
+    }
+    if (cat.state === 'inside') cat.model.root.visible = true;
     freeUp(cat);
     clearLost(cat);
     cat.byTong = false;
@@ -2820,7 +2856,7 @@ export function createScene(container, { models, cats: catData, present = null, 
     for (let lane = 0; lane < TRACK.lanes; lane++) if (!taken.has(lane)) open.push(lane);
     if (!open.length) return;
     const gate = nodes[race.gateNode].v;
-    const free = cats.filter((c) => freeToRace(c) && !isRunner(c)).sort((a, b) => a.pos.distanceTo(gate) - b.pos.distanceTo(gate));
+    const free = cats.filter(canJoinRace).sort((a, b) => a.pos.distanceTo(gate) - b.pos.distanceTo(gate));
     const pool = race.user ? free : free.slice(0, 20).sort(() => random() - 0.5);
     open.sort(() => random() - 0.5).forEach((lane, i) => {
       if (pool[i]) sendToLane(pool[i], lane);
@@ -2949,7 +2985,7 @@ export function createScene(container, { models, cats: catData, present = null, 
     } else if (race.phase === 'gather') {
       race.fill -= dt;
       if (race.fill <= 0) {
-        race.fill = 1.5;
+        race.fill = race.user ? 0.35 : 1.5;
         fillLanes();
       }
       const here = race.runners.filter((i) => cats[i].state === 'raceWait');
@@ -2985,7 +3021,7 @@ export function createScene(container, { models, cats: catData, present = null, 
       endRace();
     }
     // 桐桐來看的時候，草場上至少有兩隻貓在跑
-    if (!race.user) return;
+    if (!race.user || race.phase === 'gather' || race.phase === 'idle') return;
     race.summon -= dt;
     if (race.summon > 0) return;
     race.summon = 4;
@@ -4427,8 +4463,10 @@ export function createScene(container, { models, cats: catData, present = null, 
     let i = 0;
     // 貓少的時候不先排跳臺，散在開放的島上就好
     const crowd = order.length >= 12;
+    // 留七隻貓給跑道，避免小島一開場就有九隻在排跳臺。
+    const reserve = isOpen('track') ? TRACK.lanes : 0;
     platforms.forEach((p) => {
-      if (!crowd || !isOpen(p.id) || i + 3 > order.length) return;
+      if (!crowd || !isOpen(p.id) || i + 3 + reserve > order.length) return;
       const top = cats[order[i++]];
       top.platform = p.id;
       top.node = p.exitNode;
@@ -5194,6 +5232,11 @@ export function createScene(container, { models, cats: catData, present = null, 
     platforms.forEach((p) => setUser(p, p.id === id));
     show.user = id === 'stage';
     show.summonTimer = 0;
+    if (id === 'track' && !race.user && race.phase === 'gather') {
+      // 背景集合的逾時不算在玩家的等待時間內。
+      race.t = 0;
+      race.fill = 0;
+    }
     race.user = id === 'track';
     race.summon = 0;
     if (race.user && race.phase === 'idle') race.next = Math.min(race.next, 0.3);

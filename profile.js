@@ -21,7 +21,7 @@ export const AVATARS = [
 const AVATAR_IDS = AVATARS.map((a) => a.id);
 
 // 算「全島走透透」的島，id 跟 app.js 的 NAV 一樣（「看全島」和「貓貓教練」不是島）
-export const ISLAND_IDS = ['home', 'low', 'mid', 'high', 'stage', 'track', 'diary', 'learn', 'boxes', 'combo', 'park1', 'park2', 'rank', 'shop', 'adopt', 'exam', 'go'];
+export const ISLAND_IDS = ['home', 'low', 'mid', 'high', 'stage', 'track', 'diary', 'learn', 'boxes', 'combo', 'park1', 'park2', 'rank', 'shop', 'adopt', 'go'];
 // 島上最多住幾隻貓（跟 adopt.js 的 ISLAND_MAX 一樣）
 const ADOPTED_MAX = 100;
 const UNIT_COUNT = 9;
@@ -151,7 +151,8 @@ export function sanitizeDeviceData(raw, catCount) {
     tops: sanitizeTops(from.tops),
     counts,
     seen: {
-      islands: uniqueWhere(seen.islands, (id) => ISLAND_IDS.includes(id)),
+      // 舊版去過考試島的紀錄要保留，但不列入目前的探索徽章。
+      islands: uniqueWhere(seen.islands, (id) => id === 'exam' || ISLAND_IDS.includes(id)),
       cats: uniqueWhere(seen.cats, (n) => Number.isInteger(n) && n >= 0 && n < catCount),
       units: uniqueWhere(seen.units, (n) => Number.isInteger(n) && n >= 1 && n <= UNIT_COUNT),
     },
@@ -317,7 +318,9 @@ export function bestCm(profile) {
 }
 
 export function seenCount(profile, key) {
-  return new Set([...profile.seen[key], ...profile.remote.seen[key]]).size;
+  const seen = new Set([...profile.seen[key], ...profile.remote.seen[key]]);
+  if (key === 'islands') seen.delete('exam');
+  return seen.size;
 }
 
 export function statValue(profile, stat) {

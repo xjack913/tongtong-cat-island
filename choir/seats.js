@@ -31,9 +31,11 @@ export function arrange(ids) {
   for (const [row, count] of counts.entries()) {
     const aisle = row < 2;
     for (let j = 0; j < count; j++) {
-      const col = j - (count - 1) / 2;
+      // Split an odd pair of rows to opposite sides. Spread small choirs around the podium.
+      const col = j - (count - 1) / 2 + (aisle && count % 2 ? (row === 0 ? 0.5 : -0.5) : 0);
       const side = col < 0 ? -1 : 1;
-      const x = pitch * (col + (aisle ? side * (count % 2 ? 1.55 : 1.05) : 0));
+      const gap = aisle && ids.length <= 14 ? 1.45 : 1.05;
+      const x = pitch * (col + (aisle ? side * gap : 0));
       edge = Math.max(edge, Math.abs(x));
       const id = ids[index++];
       const y = row * rise + 0.21,
