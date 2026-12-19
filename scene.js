@@ -1,6 +1,11 @@
+import { cotton } from './hills.js';
+import * as PK from './park.js';
+import { buildBear, animateBear, decorateRole } from './figurines.js';
+import * as PS from './playsets.js';
+import { makeMailbox, market, coinDetails, houseFlag } from './houses.js';
 // 依桐桐的手稿保留群島、路網與互動。場景負責關節動畫和邏輯，外觀由共用模型建構。
-import { buildCatModel, animateClay, addHeadband, addGlasses } from './clay.js';
-import { cottage, signPost, petBed, scratch } from './cottages.js';
+import { buildCatModel, animateClay } from './clay.js';
+import { cottage, signPost, petBed, scratch } from './houses.js';
 import { batchSite, softBox } from './art-mesh.js';
 import { tung, finishGround, finishPlanks, forestLight, cliffMaterial, siteFloor, fieldMaterials } from './forest.js';
 import { makeBench, makeBox, makeFish, makeFlag, makeYarn, makeCushion, makeBowl, makeDesk, makeLamp, makeFood,
@@ -10,10 +15,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLANDS, BRIDGES, LEVELS, UNLOCK, needBadge, PAPER_ICON, SKETCH, PERFECT, TRICKS, TRICK_KEYS, TRACK, fromSketch, meterAt, peakHeight, toCm, autoPower, maxCm, mulberry32, laneRadius, trackOuter, insideTrack, trackPoint } from './logic.js';
-import { buildHuman, animateHuman, disposeModel } from './avatar.js?v=clay-2';
+import { buildHuman, animateHuman, disposeModel } from './avatar.js';
 import { BOARD_SIZE, STAR_POINTS } from './go-rules.js';
 import { mapLabels } from './map-labels.js';
-import { createWeatherScene } from './weather-scene.js?v=clay-2';
+import { createWeatherScene } from './weather-scene.js';
 
 const TAU = Math.PI * 2;
 const TOP = 0.8;
@@ -260,13 +265,13 @@ function drawStamp(ctx, cx, cy, size, ink) {
 
 // present：一開始就在島上的貓（編號）；沒給就是全部的貓都在。其他的貓要等 arrive() 才會出現
 // open：一開始就開放的島（id）；沒給就是全部都開
-export function createScene(container, { cats: catData, present = null, open = null, hooks = {}, reducedMotion = false, seed = 7 }) {
+export function createScene(container, { models, cats: catData, present = null, open = null, hooks = {}, reducedMotion = false, seed = 7 }) {
   const random = mulberry32(seed);
   const rand = (a = 0, b = 1) => a + (b - a) * random();
   const pickOne = (list) => list[Math.floor(random() * list.length)];
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -477,7 +482,7 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   function addBench(island, x, z, face, { width = 0.9, seats = 2, kind = 'rest', poses = ['loaf', 'sleep', 'sit'], doing, side = false, event = null }) {
-    const bench = makeBench(width);
+    const bench = PK.bench(width);
     bench.position.set(x, TOP, z);
     bench.rotation.y = face;
     island.group.add(bench);
@@ -522,28 +527,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const stall = new THREE.Group();
     stall.position.set(0, TOP, sz);
     g.add(stall);
-    // 櫃檯和後面的架子
-    put(stall, makeMesh(softBox(2.3, 0.56, 0.5), mat(C.wood)), 0, 0.28, 0.42);
-    put(stall, makeMesh(softBox(2.42, 0.06, 0.62), mat(C.cream)), 0, 0.59, 0.42);
-    put(stall, makeMesh(softBox(2.3, 1.5, 0.08), mat(0xfff2d8)), 0, 0.75, -0.62);
-    put(stall, makeMesh(softBox(2.1, 0.05, 0.22), mat(C.woodDark)), 0, 1.02, -0.5);
-    // 四根柱子撐著紅白條紋的遮陽棚
-    [[-1.2, -0.62], [1.2, -0.62], [-1.2, 0.68], [1.2, 0.68]].forEach(([x, z]) => {
-      put(stall, makeMesh(new THREE.CylinderGeometry(0.04, 0.045, 1.72, 8), mat(C.woodDark)), x, 0.86, z);
-    });
-    const awning = new THREE.Group();
-    awning.position.set(0, 1.82, 0.03);
-    awning.rotation.x = 0.2;
-    stall.add(awning);
-    const stripes = 8;
-    const stripeW = 2.64 / stripes;
-    for (let i = 0; i < stripes; i++) {
-      const color = i % 2 ? C.white : 0xe8466e;
-      const x = -1.32 + stripeW * (i + 0.5);
-      put(awning, makeMesh(softBox(stripeW, 0.05, 1.6), mat(color)), x, 0, 0);
-      // 前面垂下來的一小片
-      put(awning, makeMesh(softBox(stripeW, 0.18, 0.04), mat(color)), x, -0.1, 0.8);
-    }
+    market(stall);
     // 招牌
     const signTexture = paintTexture(512, 128, (ctx, w, h) => {
       ctx.fillStyle = '#FFF4D1';
@@ -560,23 +544,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     });
     put(stall, makeMesh(softBox(1.5, 0.4, 0.05), mat(C.woodDark)), 0, 2.22, 0.3);
     put(stall, new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.355), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 2.22, 0.33);
-    // 櫃檯上的東西：水果（蘋果、香蕉）、水、果汁
-    const top = 0.62;
-    put(stall, makeMesh(softBox(0.5, 0.04, 0.3), mat(C.lemon)), -0.72, top + 0.02, 0.42);
-    put(stall, makeMesh(new THREE.SphereGeometry(0.09, 12, 10), mat(0xe8453c, { flatShading: false })), -0.84, top + 0.12, 0.44);
-    put(stall, makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 5), mat(C.trunk)), -0.84, top + 0.225, 0.44);
-    const banana = put(stall, makeMesh(new THREE.TorusGeometry(0.1, 0.032, 8, 12, Math.PI * 0.8), mat(C.sun, { flatShading: false })), -0.6, top + 0.08, 0.42);
-    banana.rotation.set(Math.PI / 2, 0, 0.3);
-    put(stall, makeMesh(new THREE.CylinderGeometry(0.055, 0.06, 0.22, 10), mat(0xa9dcf2, { flatShading: false, transparent: true, opacity: 0.85 })), 0.46, top + 0.11, 0.44);
-    put(stall, makeMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), mat(C.ink)), 0.46, top + 0.245, 0.44);
-    put(stall, makeMesh(softBox(0.13, 0.2, 0.09), mat(0xffa23d)), 0.82, top + 0.1, 0.44);
-    const straw = put(stall, makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 5), mat(C.white)), 0.85, top + 0.24, 0.44);
-    straw.rotation.z = -0.35;
-    // 架子上再擺幾瓶
-    [-0.7, -0.35, 0.35, 0.7].forEach((x, i) => {
-      if (i % 2) put(stall, makeMesh(softBox(0.12, 0.18, 0.09), mat(0xffa23d)), x, 1.135, -0.5);
-      else put(stall, makeMesh(new THREE.CylinderGeometry(0.05, 0.055, 0.2, 10), mat(0xa9dcf2, { flatShading: false })), x, 1.145, -0.5);
-    });
+
     // 旁邊立一枚小魚金幣的牌子（照桐桐畫的：橢圓裡一條小魚）
     const coinTexture = paintTexture(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#F7C531';
@@ -604,11 +572,9 @@ export function createScene(container, { cats: catData, present = null, open = n
     const coinSign = new THREE.Group();
     coinSign.position.set(1.75, 0, 0.55);
     stall.add(coinSign);
-    put(coinSign, makeMesh(new THREE.CylinderGeometry(0.03, 0.035, 0.9, 8), mat(C.woodDark)), 0, 0.45, 0);
-    const coin = put(coinSign, makeMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 28), mat(C.gold, { flatShading: false })), 0, 1.15, 0);
-    coin.rotation.x = Math.PI / 2;
+    coinDetails(coinSign);
     put(coinSign, new THREE.Mesh(new THREE.CircleGeometry(0.29, 28), new THREE.MeshBasicMaterial({ map: coinTexture, transparent: true, toneMapped: false })), 0, 1.15, 0.027);
-    shopDetails(stall, awning);
+
     pickable(stall, { type: 'shop' });
     island.obstacles.push({ x: 0, z: sz + 0.03, w: 2.7, d: 1.55 });
     island.obstacles.push({ x: 1.75, z: sz + 0.55, r: 0.2 });
@@ -690,12 +656,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     cottage(house, 'adopt');
     house.position.set(0, TOP, hz);
     g.add(house);
-    // 屋頂上一對貓耳朵
-    [-1, 1].forEach((side) => {
-      const ear = put(house, makeMesh(new THREE.ConeGeometry(0.22, 0.4, 4), mat(0xf2a35a)), side * 0.78, 1.99, 0);
-      ear.rotation.y = Math.PI / 4;
-      put(house, makeMesh(new THREE.ConeGeometry(0.124, 0.255, 4), mat(0xffa2a0)), side * 0.78, 2.005, 0.093).rotation.y = Math.PI / 4;
-    });
+
     const sign = signBoard('貓貓領養島', { width: 1.6, height: 0.4, edge: '#F2A35A' });
     sign.position.set(0, 1.96, 0.85);
     house.add(sign);
@@ -727,7 +688,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     adopt.arriveNode = adopt.frontNode;
     // 等領養的貓坐的軟墊、旁邊一張長椅
     [-1.2, -0.75].forEach((x) => {
-      const cushion = makeCushion(0xffd0a8);
+      const cushion = PK.cushion(0xffd0a8);
       cushion.position.set(x, TOP, 0.35);
       g.add(cushion);
       addSpot(island, { approach: [x, 0.75], pos: [x, TOP + 0.08, 0.35], face: 0, poses: ['loaf', 'sit', 'sleep'], kind: 'rest', doing: '在貓貓領養島的軟墊上休息', draw: false });
@@ -760,6 +721,7 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   // ---------- 圍棋島：手稿上的棋桌、入口和小熊老師 ----------
+  let islandTutor = null;
   function buildGoIsland(island) {
     const g = island.group;
     const table = new THREE.Group();
@@ -768,45 +730,13 @@ export function createScene(container, { cats: catData, present = null, open = n
     const legs = mat(0xa86345);
     const ink = mat(0x68462f);
     put(g, table, -0.65, TOP, -0.45);
-    put(table, makeMesh(softBox(1.7, 0.16, 1.7), wood), 0, 0.69, 0);
-    for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) {
-      put(table, makeMesh(softBox(0.14, 0.63, 0.14), legs), x, 0.31, z);
-    }
-    for (let i = 0; i < BOARD_SIZE; i++) {
-      const at = (i / (BOARD_SIZE - 1) - 0.5) * boardWidth;
-      put(table, makeMesh(new THREE.BoxGeometry(boardWidth, 0.006, 0.014), ink), 0, 0.772, at);
-      put(table, makeMesh(new THREE.BoxGeometry(0.014, 0.006, boardWidth), ink), at, 0.772, 0);
-    }
-    for (const point of STAR_POINTS) {
-      const spacing = boardWidth / (BOARD_SIZE - 1);
-      const x = (point % BOARD_SIZE) * spacing - boardWidth / 2;
-      const z = Math.floor(point / BOARD_SIZE) * spacing - boardWidth / 2;
-      put(table, makeMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.009, 12), ink), x, 0.777, z);
-    }
+    PS.goban(table, BOARD_SIZE, STAR_POINTS);
     pickable(table, { type: 'goMatch' });
     island.obstacles.push({ x: -0.65, z: -0.45, w: 1.7, d: 1.7 });
 
     const bear = new THREE.Group();
     put(g, bear, 0.95, TOP, -0.36);
-    const fur = mat(0xb77951);
-    const cream = mat(0xffe4bc);
-    const scarf = mat(0x3d8290);
-    function oval(material, x, y, z, sx, sy, sz) {
-      const mesh = put(bear, makeMesh(new THREE.SphereGeometry(1, 16, 12), material), x, y, z);
-      mesh.scale.set(sx, sy, sz);
-    }
-    oval(scarf, 0, 0.57, 0, 0.32, 0.45, 0.23);
-    oval(fur, 0, 1.14, 0, 0.4, 0.34, 0.33);
-    for (const side of [-1, 1]) {
-      oval(fur, side * 0.31, 1.4, 0, 0.135, 0.14, 0.10);
-      oval(cream, side * 0.31, 1.4, 0.08, 0.077, 0.08, 0.035);
-      oval(fur, side * 0.37, 0.65, 0.01, 0.15, 0.12, 0.12);
-      oval(fur, side * 0.16, 0.13, 0.08, 0.11, 0.15, 0.15);
-      oval(ink, side * 0.145, 1.19, 0.303, 0.035, 0.04, 0.018);
-    }
-    oval(cream, 0, 1.062, 0.274, 0.2, 0.135, 0.11);
-    oval(ink, 0, 1.105, 0.375, 0.076, 0.043, 0.018);
-    goDetails(table, bear);
+    islandTutor = buildBear(bear);
     pickable(bear, { type: 'goTeacher' });
     island.obstacles.push({ x: 0.95, z: -0.36, r: 0.42 });
 
@@ -833,7 +763,8 @@ export function createScene(container, { cats: catData, present = null, open = n
     const house = new THREE.Group();
     house.position.set(hx, TOP, hz);
     g.add(house);
-    cottage(house, 'home');
+    if(models)models.house(house);
+    else cottage(house, 'home');
     // 屋頂上的「桐」字招牌
     const ridge = 0.1 + wallH + 0.95;
     const signTexture = paintTexture(512, 512, (ctx, w, h) => {
@@ -864,7 +795,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       addSpot(island, { approach, pos: [x, TOP + 0.06, z], face: rand(0, TAU), poses: ['sleep', 'loaf'], kind: 'home', doing: '在貓貓之家的貓床睡覺', event: { type: 'sleep', place: '貓貓之家' } });
     });
     [[0.75, 0.62, 0xb7834b], [1.2, 0.62, 0x7fc6e8]].forEach(([x, z, fillColor], i) => {
-      const bowl = makeBowl(fillColor);
+      const bowl = PK.bowl(fillColor);
       bowl.position.set(x, TOP, z);
       g.add(bowl);
       island.obstacles.push({ x, z, r: 0.14 });
@@ -905,54 +836,22 @@ export function createScene(container, { cats: catData, present = null, open = n
     const color = new THREE.Color(level.color).getHex();
     const maxM = maxCm(level.key) / 100;
 
-    put(g, makeMesh(softBox(lane.deck, 0.08, 0.86), mat(C.cream)), (deckStart + deckEnd) / 2, TOP + H - 0.04, z);
-    put(g, makeMesh(softBox(lane.deck + 0.04, 0.05, 0.9), mat(color)), (deckStart + deckEnd) / 2, TOP + H - 0.1, z);
-    for (const lx of [deckStart + 0.07, deckEnd - 0.07]) {
-      for (const lz of [z - 0.36, z + 0.36]) {
-        put(g, makeMesh(new THREE.CylinderGeometry(0.035, 0.045, H - 0.08, 6), mat(C.woodDark)), lx, TOP + (H - 0.08) / 2, lz);
-      }
-    }
-    if (H > 1.2) {
-      [z - 0.36, z + 0.36].forEach((lz) => {
-        const brace = put(g, makeMesh(softBox(0.04, Math.hypot(lane.deck - 0.14, H * 0.6), 0.03), mat(C.woodDark)), (deckStart + deckEnd) / 2, TOP + H * 0.4, lz);
-        brace.rotation.z = Math.atan2(lane.deck - 0.14, H * 0.6);
-      });
-    }
-    if (H >= 1) {
-      [z - 0.42, z + 0.42].forEach((lz) => {
-        put(g, makeMesh(softBox(lane.deck, 0.03, 0.03), mat(color)), (deckStart + deckEnd) / 2, TOP + H + 0.2, lz);
-        [deckStart + 0.03, deckEnd - 0.03].forEach((px) => put(g, makeMesh(softBox(0.03, 0.2, 0.03), mat(C.woodDark)), px, TOP + H + 0.1, lz));
-      });
-    }
-    // 樓梯：斜坡加止滑條
-    const rampLen = Math.hypot(lane.run, H);
-    const angle = Math.atan2(H, lane.run);
-    const ramp = put(g, makeMesh(softBox(rampLen, 0.05, 0.5), mat(C.plank)), x0 + lane.run / 2, TOP + H / 2 - 0.02, z);
-    ramp.rotation.z = angle;
-    const cleats = Math.max(3, Math.floor(rampLen / 0.17));
-    for (let i = 0; i < cleats; i++) {
-      const t = (i + 0.5) / cleats;
-      const cleat = put(g, makeMesh(softBox(0.035, 0.03, 0.5), mat(C.plankDark), false), x0 + lane.run * t, TOP + H * t + 0.01, z);
-      cleat.rotation.z = angle;
-    }
-    // 跳板：從平臺邊伸出去，跳的時候會彈
+
     const boardPivot = put(g, new THREE.Group(), deckEnd, TOP + H - 0.01, z);
-    put(boardPivot, makeMesh(softBox(lane.board + 0.12, 0.045, 0.42), mat(color)), (lane.board + 0.12) / 2 - 0.12, 0, 0);
-    put(boardPivot, makeMesh(softBox(0.06, 0.05, 0.42), mat(C.white)), lane.board - 0.04, 0.003, 0);
-    // 軟墊
+
     const cushion = put(g, makeMesh(new THREE.SphereGeometry(lane.R, 24, 12, 0, TAU, 0, Math.PI / 2), mat(lighten(color, 0.5), { flatShading: false, roughness: 0.95 })), land, TOP, z);
     cushion.scale.y = 0.55;
     const rim = put(g, makeMesh(new THREE.TorusGeometry(lane.R * 0.97, 0.07, 8, 28), mat(color)), land, TOP + 0.05, z);
     rim.rotation.x = Math.PI / 2;
-    jumpDetails(g, cushion, x0, z, H, lane.run, lane.deck, color, lane.R);
-    // 身高尺：上面長貓耳朵，每 10 公分一格、每 50 公分寫數字
+    PS.springboard(g, boardPivot, cushion, x0, z, H, lane, color, TOP);
+    // 身高尺：上面長貓耳朵，每 10 公分一格、數字依照鏡頭距離排版
     const rulerH = maxM + 0.35;
     const rulerX = tip + lane.D * 0.42;
     const rulerZ = z - 0.62;
     const ruler = new THREE.Group();
     ruler.position.set(rulerX, TOP, rulerZ);
     g.add(ruler);
-    put(ruler, makeMesh(softBox(0.5, rulerH, 0.06), mat(C.ink)), 0, rulerH / 2, 0);
+    PS.measure(ruler, rulerH, color);
     const rulerTexture = paintTexture(128, Math.min(2048, Math.round((128 * rulerH) / 0.42)), (ctx, w, h) => {
       const pxPerM = h / rulerH;
       ctx.fillStyle = '#ffffff';
@@ -969,25 +868,15 @@ export function createScene(container, { cats: catData, present = null, open = n
       for (let cm = 10; cm < rulerH * 100 - 4; cm += 10) {
         const y = h - (cm / 100) * pxPerM;
         const major = cm % 50 === 0;
-        ctx.lineWidth = major ? 5 : 2.5;
+        ctx.lineWidth = cm % 100 === 0 ? 10 : major ? 7 : 4;
         ctx.beginPath();
         ctx.moveTo(0, y);
-        ctx.lineTo(major ? 42 : 22, y);
+        ctx.lineTo(cm % 100 === 0 ? 120 : major ? 87 : 46, y);
         ctx.stroke();
-        if (major) {
-          ctx.font = `600 34px ${NUM_FONT}`;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(String(cm), 50, y);
-        }
       }
     });
     put(ruler, new THREE.Mesh(new THREE.PlaneGeometry(0.42, rulerH), new THREE.MeshBasicMaterial({ map: rulerTexture, toneMapped: false })), 0, rulerH / 2, 0.031);
-    [-1, 1].forEach((s) => {
-      const earCone = put(ruler, makeMesh(new THREE.ConeGeometry(0.1, 0.2, 4), mat(C.ink)), s * 0.15, rulerH + 0.08, 0);
-      earCone.rotation.set(0, Math.PI / 4, -s * 0.25);
-    });
-    put(ruler, makeMesh(softBox(0.7, 0.06, 0.34), mat(C.ink)), 0, 0.03, 0);
+
     // 剛跳的高度（粉紅箭頭）與這座跳臺的最高紀錄（金色橫條）
     const marker = put(ruler, new THREE.Group(), 0, 0, 0.05);
     const arrow = put(marker, makeMesh(new THREE.ConeGeometry(0.07, 0.16, 3), mat(0xff6f91), false), 0.33, 0, 0);
@@ -1010,7 +899,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     bestTag.center.set(1, 0.5);
     best.add(bestTag);
 
-    const flag = makeFlag(color, 1.0 + H);
+    const flag = PS.pennant(color, 1.0 + H);
     flag.position.set(deckStart + 0.05, TOP, z - 0.45);
     g.add(flag);
     pickable(ruler, { type: 'island', id: island.id });
@@ -1020,12 +909,13 @@ export function createScene(container, { cats: catData, present = null, open = n
 
     const qd = new THREE.Vector2(lane.queueDir[0], lane.queueDir[1]).normalize();
     const slotLocal = [];
-    for (let k = 0; k < lane.queueMax; k++) slotLocal.push([x0 - 0.32 + qd.x * 0.42 * k, z + qd.y * 0.42 * k]);
+    for (let k = 0; k < lane.queueMax; k++) slotLocal.push([x0 - 0.35 + qd.x * 0.68 * k, z + qd.y * 0.68 * k]);
+    if(island.id==='mid')slotLocal.splice(2,2,[-4.32,-.15],[-4.32,-.83]);
     const queueNode = addNode(island, slotLocal[lane.queueMax - 1][0], slotLocal[lane.queueMax - 1][1], 'queue');
     spur(island, queueNode);
     const exitNode = addNode(island, exitX, z, 'exit');
     spur(island, exitNode);
-    island.strips.push(stripGeometry(slotLocal[0][0], slotLocal[0][1], slotLocal[lane.queueMax - 1][0], slotLocal[lane.queueMax - 1][1], 0.42, TOP + 0.011));
+    for(let k=1;k<slotLocal.length;k++)island.strips.push(stripGeometry(...slotLocal[k-1],...slotLocal[k],.42,TOP+.011));
     island.strips.push(stripGeometry(land + lane.R, z, exitX, z, 0.36, TOP + 0.011));
 
     if (lane.watch) {
@@ -1043,7 +933,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       slots: slotLocal.map(([x, sz]) => W(island, x, TOP + 0.005, sz)),
       queueNode, exitNode, queueMax: lane.queueMax,
       queue: [], incoming: new Set(), climber: null, ready: null, charging: null, user: false,
-      boardPivot, cushion, kick: 0, kickT: 9, squash: 0, marker, markerEl, best, bestEl, rulerH,
+      boardPivot, cushion, kick: 0, kickT: 9, squash: 0, marker, markerEl, best, bestEl, markerTag, bestTag, rulerH,
       center: W(island, (x0 + exitX) / 2, TOP + maxM * 0.42, z - 0.2),
       span: exitX - x0 + 1.4,
       summonTimer: 0,
@@ -1071,8 +961,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const medal = [C.gold, C.silver, C.bronze];
     const blocks = [{ rank: 2, x: -0.85, h: 0.42 }, { rank: 1, x: 0, h: 0.62 }, { rank: 3, x: 0.85, h: 0.3 }];
     blocks.forEach(({ rank, x, h }) => {
-      put(podium, makeMesh(softBox(0.82, h, 0.72), mat(C.white)), x, h / 2, 0);
-      put(podium, makeMesh(softBox(0.86, 0.05, 0.76), mat(medal[rank - 1])), x, h + 0.02, 0);
+
       const digit = paintTexture(128, 128, (ctx, w, hh) => {
         ctx.fillStyle = '#3E4BB8';
         ctx.beginPath();
@@ -1092,21 +981,13 @@ export function createScene(container, { cats: catData, present = null, open = n
     const cup = new THREE.Group();
     cup.position.set(px, TOP, -1.08);
     g.add(cup);
-    put(cup, makeMesh(softBox(0.42, 0.62, 0.42), mat(C.white)), 0, 0.31, 0);
-    const gold = mat(C.gold, { flatShading: false, roughness: 0.35, metalness: 0.3 });
-    put(cup, makeMesh(new THREE.CylinderGeometry(0.12, 0.16, 0.06, 14), gold), 0, 0.65, 0);
-    put(cup, makeMesh(new THREE.CylinderGeometry(0.035, 0.05, 0.16, 10), gold), 0, 0.76, 0);
-    put(cup, makeMesh(new THREE.CylinderGeometry(0.22, 0.09, 0.3, 16), gold), 0, 0.99, 0);
-    [-1, 1].forEach((s) => {
-      const handle = put(cup, makeMesh(new THREE.TorusGeometry(0.08, 0.02, 6, 12, Math.PI), gold), s * 0.22, 1.0, 0);
-      handle.rotation.z = -s * Math.PI / 2;
-    });
+
     island.obstacles.push({ x: px, z: -1.08, r: 0.32 });
     // 成績看板
     const board = new THREE.Group();
     board.position.set(px, TOP, -1.72);
     g.add(board);
-    [-1.15, 1.15].forEach((x) => put(board, makeMesh(softBox(0.08, 1.4, 0.08), mat(C.woodDark)), x, 0.7, 0));
+
     const boardTexture = paintTexture(1024, 600, (ctx, w, h) => {
       ctx.fillStyle = '#2A3490';
       roundRectPath(ctx, 0, 0, w, h, 52);
@@ -1147,16 +1028,16 @@ export function createScene(container, { cats: catData, present = null, open = n
         ctx.fillText(racing ? row.sec : String(row.cm), racing ? w - 102 : w - 132, y + 2);
       });
     });
-    put(board, makeMesh(softBox(2.5, 1.5, 0.06), mat(0x2a3490)), 0, 1.4 + 0.75, -0.04);
+
     put(board, new THREE.Mesh(new THREE.PlaneGeometry(2.44, 1.43), new THREE.MeshBasicMaterial({ map: boardTexture, transparent: true, toneMapped: false })), 0, 1.4 + 0.75, 0.0);
     island.obstacles.push({ x: px, z: -1.72, w: 2.6, d: 0.3 });
     island.boardTexture = boardTexture;
-    medalDetails(podium, cup, blocks, medal);
-    pickable(podium, { type: 'island', id: island.id });
-    pickable(board, { type: 'island', id: island.id });
-    pickable(cup, { type: 'island', id: island.id });
+    PS.laurels(podium,cup,blocks,medal,board);
+    pickable(podium, { type: 'facility', id: island.id });
+    pickable(board, { type: 'facility', id: island.id });
+    pickable(cup, { type: 'facility', id: island.id });
     [[-1.65, -0.9, C.ink], [2.05, -0.9, C.sun]].forEach(([x, fz, color]) => {
-      const flag = makeFlag(color, 1.4);
+      const flag = PS.pennant(color, 1.4);
       flag.position.set(x, TOP, fz);
       g.add(flag);
       island.obstacles.push({ x, z: fz, r: 0.1 });
@@ -1213,7 +1094,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     });
     put(house, makeMesh(softBox(1.18, 0.35, 0.08), mat(C.woodDark)), 0, 1.23, front + 0.31);
     put(house, new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.29), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 1.23, front + 0.355);
-    const flag = makeFlag(C.sun, 0.7);
+    const flag = houseFlag();
     flag.position.set(-0.95, wallH + 0.82, 0);
     house.add(flag);
     pickable(house, { type: 'ownerHome' });
@@ -1223,10 +1104,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const mailbox = new THREE.Group();
     mailbox.position.set(1.05, TOP, 0.2);
     g.add(mailbox);
-    put(mailbox, makeMesh(new THREE.CylinderGeometry(0.035, 0.04, 0.5, 8), mat(C.woodDark)), 0, 0.25, 0);
-    put(mailbox, makeMesh(softBox(0.34, 0.22, 0.24), mat(0xe8466e)), 0, 0.6, 0);
-    put(mailbox, makeMesh(softBox(0.22, 0.03, 0.02), mat(C.white)), 0, 0.62, 0.125);
-    put(mailbox, makeMesh(softBox(0.03, 0.14, 0.09), mat(C.sun)), 0.18, 0.72, 0);
+    makeMailbox(mailbox);
     pickable(mailbox, { type: 'ownerHome' });
     island.obstacles.push({ x: 1.05, z: 0.2, r: 0.2 });
 
@@ -1253,7 +1131,7 @@ export function createScene(container, { cats: catData, present = null, open = n
   const kois = [];
   const koiRandom = mulberry32(seed + 1013);
   function addKoi(island, color, cx, cz, pr) {
-    const fish = makeFish(color);
+    const fish = PK.koi(color);
     island.group.add(fish);
     const a = koiRandom() * TAU;
     const d = Math.sqrt(koiRandom()) * pr * 0.6;
@@ -1396,19 +1274,13 @@ export function createScene(container, { cats: catData, present = null, open = n
     pond.position.set(px, TOP + 0.014, pz);
     g.add(pond);
     pondFlowers(g, px, TOP + 0.026, pz, pr);
-    for (let i = 0; i < 21; i++) {
-      const a = (i / 21) * TAU;
-      const rock = put(g, makeMesh(new THREE.DodecahedronGeometry(0.1 + island.random() * 0.04, 1), mat(C.stone)), px + Math.cos(a) * (pr + 0.05), TOP + 0.03, pz + Math.sin(a) * (pr + 0.05));
-      rock.scale.y = 0.6;
-    }
-    [[0.45, 0.25], [-0.5, -0.4], [0.15, -0.6], [-0.3, 0.55]].forEach(([x, z]) => {
-      put(g, makeMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.01, 12), mat(C.lily), false), px + x, TOP + 0.02, pz + z);
-    });
+    PK.lagoon(g,pond,px,pz,pr,TOP);
+    for(let j=0;j<(pr>1?21:14);j++)island.random();
     [0xff8a3d, 0xffffff, 0xff8a3d].forEach((color) => addKoi(island, color, px, pz, pr));
     island.obstacles.push({ x: px, z: pz, r: pr + 0.15 });
     // 毛線球先放，等一下鋪小路才知道要繞開
     [[1.95, -1.0, 0xff8fab], [-1.75, 0.5, 0x8d9cf0]].forEach(([x, z, color]) => {
-      const yarn = makeYarn(color);
+      const yarn = PK.yarn(color);
       yarn.position.set(x, TOP, z);
       g.add(yarn);
       island.obstacles.push({ x, z, r: 0.2 });
@@ -1435,35 +1307,11 @@ export function createScene(container, { cats: catData, present = null, open = n
     const stage = new THREE.Group();
     stage.position.set(0, TOP, sz);
     g.add(stage);
-    put(stage, makeMesh(softBox(3.2, 0.25, 1.1), mat(C.stage)), 0, 0.125, 0);
-    put(stage, makeMesh(softBox(3.26, 0.04, 1.16), mat(C.stageEdge)), 0, 0.25, 0);
-    put(stage, makeMesh(softBox(1.6, 0.25, 0.8), mat(C.stage)), 0, 0.395, -0.1);
-    put(stage, makeMesh(softBox(1.66, 0.04, 0.86), mat(C.stageEdge)), 0, 0.52, -0.1);
-    // 舞臺正面的小星星
-    const starShape = new THREE.Shape();
-    for (let i = 0; i < 10; i++) {
-      const a = Math.PI / 2 + (i / 10) * TAU;
-      const r = i % 2 ? 0.045 : 0.1;
-      if (i) starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      else starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    [-1.15, 0, 1.15].forEach((x, i) => put(stage, makeMesh(new THREE.ShapeGeometry(starShape), mat(i === 1 ? C.sun : C.white), false), x, i === 1 ? 0.39 : 0.13, i === 1 ? 0.305 : 0.555));
-    // 後面的布幕、橫幅和兩盞燈
+
     const back = new THREE.Group();
     back.position.set(0, TOP + 0.25, sz - 0.47);
     g.add(back);
-    [-1.62, 1.62].forEach((x) => {
-      put(back, makeMesh(softBox(0.1, 1.8, 0.1), mat(C.woodDark)), x, 0.9, 0);
-      put(back, makeMesh(new THREE.SphereGeometry(0.09, 10, 8), mat(C.lemon, { flatShading: false, emissive: 0xffd36b, emissiveIntensity: 0.7 }), false), x, 1.86, 0.06);
-    });
-    put(back, makeMesh(softBox(3.4, 0.1, 0.12), mat(C.woodDark)), 0, 1.78, 0);
-    [-1, 1].forEach((s) => {
-      for (let k = 0; k < 4; k++) {
-        const fold = put(back, makeMesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 8), mat(k % 2 ? C.curtain : C.curtainDark)), s * (1.47 - k * 0.19), 0.98, 0.02);
-        fold.scale.z = 0.5;
-      }
-    });
-    put(back, makeMesh(softBox(1.95, 1.5, 0.03), mat(0x5c3d8f)), 0, 0.98, -0.03);
+
     const bannerTexture = paintTexture(512, 128, (ctx, w, h) => {
       ctx.fillStyle = '#FFF4D1';
       roundRectPath(ctx, 4, 4, w - 8, h - 8, 40);
@@ -1478,14 +1326,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.fillText('★ 表演區 ★', w / 2, h / 2 + 4);
     });
     put(back, new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), new THREE.MeshBasicMaterial({ map: bannerTexture, transparent: true, toneMapped: false })), 0, 1.98, 0.07);
-    // 兩根柱子之間的三角旗
-    const flagColors = [0xffc93c, 0x8d9cf0, 0xff8fab, 0x7cc46c];
-    for (let i = 0; i < 9; i++) {
-      const t = (i + 0.5) / 9;
-      const tri = put(back, makeMesh(new THREE.ConeGeometry(0.06, 0.14, 3), mat(flagColors[i % flagColors.length], { side: THREE.DoubleSide }), false), -1.55 + 3.1 * t, 1.62 - Math.sin(Math.PI * t) * 0.12, 0.08);
-      tri.rotation.x = Math.PI;
-    }
-    stageDetails(stage, back);
+    PS.theatre(stage,back);
     pickable(stage, { type: 'island', id: island.id });
     pickable(back, { type: 'island', id: island.id });
     island.obstacles.push({ x: 0, z: sz, w: 3.4, d: 1.25 });
@@ -1497,7 +1338,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const cushions = [0xff8fab, 0xffc93c, 0x8d9cf0, 0x7cc46c, 0xffa96b, 0xb8a2ff];
     cushions.forEach((color, i) => {
       const x = -1.55 + i * 0.62;
-      const cushion = makeCushion(color);
+      const cushion = PS.seat(color);
       cushion.position.set(x, TOP + 0.05, fz);
       g.add(cushion);
       addSpot(island, { approach: [x, fz + 0.52], pos: [x, TOP + 0.135, fz], face: Math.PI, poses: ['sit'], kind: 'audience', doing: '在表演區看表演' });
@@ -1610,7 +1451,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     rug.position.set(0, TOP + 0.013, 0.2);
     g.add(rug);
     [-1.05, -0.35, 0.35, 1.05].forEach((x) => {
-      const desk = makeDesk();
+      const desk = PS.writingDesk(true);
       desk.position.set(x, TOP, 0);
       desk.rotation.y = Math.PI;
       g.add(desk);
@@ -1651,17 +1492,14 @@ export function createScene(container, { cats: catData, present = null, open = n
     const book = new THREE.Group();
     book.position.set(0.3, TOP, -1.2);
     g.add(book);
-    put(book, makeMesh(softBox(0.5, 0.5, 0.36), mat(C.woodDark)), 0, 0.25, 0);
-    const cover = put(book, makeMesh(softBox(1.5, 1.02, 0.06), mat(C.ink)), 0, 0.98, -0.02);
-    cover.rotation.x = -0.32;
+    PS.journal(book);
     const pages = put(book, new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.94), new THREE.MeshBasicMaterial({ map: bookTexture, toneMapped: false })), 0, 0.99, 0.02);
     pages.rotation.x = -0.32;
-    put(book, makeMesh(softBox(0.04, 0.96, 0.02), mat(0x2a3490)), 0, 0.99, 0.035).rotation.x = -0.32;
-    diaryDetails(book);
-    pickable(book, { type: 'island', id: island.id });
+
+    pickable(book, { type: 'facility', id: island.id });
     island.obstacles.push({ x: 0.3, z: -1.2, w: 1.6, d: 0.6 });
     island.obstacles.push({ x: 0, z: 0.3, w: 3.3, d: 0.9 });
-    const lamp = makeLamp();
+    const lamp = PS.readingLight();
     lamp.position.set(-1.25, TOP, -0.85);
     g.add(lamp);
     island.obstacles.push({ x: -1.25, z: -0.85, r: 0.22 });
@@ -1681,12 +1519,8 @@ export function createScene(container, { cats: catData, present = null, open = n
     pond.position.set(px, TOP + 0.014, pz);
     g.add(pond);
     pondFlowers(g, px, TOP + 0.026, pz, pr);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU;
-      const rock = put(g, makeMesh(new THREE.DodecahedronGeometry(0.1 + island.random() * 0.04, 1), mat(C.stone)), px + Math.cos(a) * (pr + 0.05), TOP + 0.03, pz + Math.sin(a) * (pr + 0.05));
-      rock.scale.y = 0.6;
-    }
-    put(g, makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 12), mat(C.lily), false), px + 0.3, TOP + 0.02, pz - 0.25);
+    PK.lagoon(g,pond,px,pz,pr,TOP);
+    for(let j=0;j<(pr>1?21:14);j++)island.random();
     [0xff8a3d, 0xffffff, 0xffc93c].forEach((color) => addKoi(island, color, px, pz, pr));
     island.obstacles.push({ x: px, z: pz, r: pr + 0.15 });
     [[Math.PI, 1.05], [-0.15 * Math.PI, 1.05], [0.3 * Math.PI, 1.05]].forEach(([a, r]) => {
@@ -1696,16 +1530,11 @@ export function createScene(container, { cats: catData, present = null, open = n
     });
     addBoxSpot(island, 0.95, -1.45, '合體公園');
     [[-0.5, 1.0, C.waterBowl, '在合體公園喝水', 'drink'], [0.35, 1.2, C.kibble, '在合體公園吃飯', 'eat']].forEach(([x, z, fill, doing, type]) => {
-      const bowl = makeBowl(fill);
+      const bowl = PK.bowl(fill);
       bowl.position.set(x, TOP, z);
       bowl.scale.setScalar(1.15);
       g.add(bowl);
-      if (type === 'eat') {
-        for (let k = 0; k < 7; k++) {
-          const a = (k / 7) * TAU;
-          put(bowl, makeMesh(new THREE.SphereGeometry(0.03, 6, 5), mat(0x8d5a2b), false), Math.cos(a) * 0.06, 0.08, Math.sin(a) * 0.06);
-        }
-      }
+
       island.obstacles.push({ x, z, r: 0.16 });
       addSpot(island, { approach: [x, z + 0.55], pos: [x, TOP + 0.005, z + 0.3], face: Math.PI, poses: ['eat'], kind: 'eat', doing, event: { type } });
     });
@@ -1724,8 +1553,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const board = new THREE.Group();
     board.position.set(bx, TOP, bz);
     g.add(board);
-    [-1.55, 1.55].forEach((x) => put(board, makeMesh(softBox(0.08, 1.9, 0.08), mat(C.woodDark)), x, 0.95, 0));
-    put(board, makeMesh(softBox(3.2, 1.36, 0.1), mat(C.wood)), 0, 1.15, 0);
+
     const boardTexture = paintTexture(1024, 420, (ctx, w, h) => {
       ctx.fillStyle = '#2F5D50';
       ctx.fillRect(0, 0, w, h);
@@ -1763,11 +1591,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.stroke();
     });
     put(board, new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.23), new THREE.MeshBasicMaterial({ map: boardTexture, toneMapped: false })), 0, 1.15, 0.056);
-    put(board, makeMesh(softBox(3.0, 0.04, 0.14), mat(C.wood)), 0, 0.5, 0.09);
-    [[-0.9, C.white], [-0.75, C.lemon], [-0.62, C.pink]].forEach(([x, color]) => {
-      const chalk = put(board, makeMesh(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 6), mat(color), false), x, 0.54, 0.1);
-      chalk.rotation.z = Math.PI / 2;
-    });
+
     const signTexture = paintTexture(512, 128, (ctx, w, h) => {
       ctx.fillStyle = '#FFF4D1';
       roundRectPath(ctx, 4, 4, w - 8, h - 8, 40);
@@ -1781,26 +1605,16 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.textBaseline = 'middle';
       ctx.fillText('學習數學島', w / 2, h / 2 + 4);
     });
-    put(board, new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 2.0, 0.06);
+    put(board, new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 2.041, 0.337);
     // 點黑板：貓貓老師上課
-    pickable(board, { type: 'board' });
     island.obstacles.push({ x: bx, z: bz, w: 3.4, d: 0.4 });
 
     // 講桌（講台）：一疊作業、一支紅筆、一顆蘋果，點了就開始改作業
     const desk = new THREE.Group();
     desk.position.set(-2.1, TOP, -0.75);
     g.add(desk);
-    put(desk, makeMesh(softBox(1.0, 0.5, 0.5), mat(C.wood)), 0, 0.25, 0);
-    put(desk, makeMesh(softBox(1.06, 0.05, 0.56), mat(C.woodDark)), 0, 0.52, 0);
-    for (let i = 0; i < 8; i++) {
-      const sheet = put(desk, makeMesh(softBox(0.34, 0.022, 0.26), mat(i % 2 ? C.paper : 0xf0ebdc)), -0.18 + (random() - 0.5) * 0.04, 0.556 + i * 0.023, (random() - 0.5) * 0.04);
-      sheet.rotation.y = (random() - 0.5) * 0.3;
-    }
-    const pen = put(desk, makeMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), mat(0xe85d5d), false), 0.12, 0.56, 0.12);
-    pen.rotation.set(Math.PI / 2, 0, 0.6);
-    put(desk, makeMesh(new THREE.SphereGeometry(0.075, 12, 10), mat(0xe85d5d, { flatShading: false })), 0.32, 0.62, -0.06);
-    put(desk, makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 5), mat(C.trunk), false), 0.32, 0.71, -0.06);
-    classDetails(board, desk);
+    PS.classroom(board,desk,random);
+    pickable(board, { type: 'board' });
     pickable(desk, { type: 'podium' });
     island.obstacles.push({ x: -2.1, z: -0.75, w: 1.1, d: 0.6 });
     // 講桌上面的小牌子：貓寫好、還沒改的作業有幾張（圖示加數字）
@@ -1826,7 +1640,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     rug.position.set(0, TOP + 0.013, 0.45);
     g.add(rug);
     [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].forEach((x) => {
-      const studyDesk = makeDesk();
+      const studyDesk = PS.writingDesk(false);
       studyDesk.position.set(x, TOP, 0.3);
       studyDesk.rotation.y = Math.PI;
       g.add(studyDesk);
@@ -1839,15 +1653,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     shelf.position.set(3.3, TOP, -0.9);
     shelf.rotation.y = -Math.PI / 2;
     g.add(shelf);
-    put(shelf, makeMesh(softBox(0.9, 1.2, 0.35), mat(C.woodDark)), 0, 0.6, 0);
-    const bookColors = [0xff8fab, 0x8d9cf0, 0xffc93c, 0x7cc46c, 0xffa96b, 0xb8a2ff];
-    [0.25, 0.65, 1.02].forEach((y, row) => {
-      put(shelf, makeMesh(softBox(0.84, 0.03, 0.3), mat(C.wood)), 0, y - 0.03, 0.03);
-      for (let k = 0; k < 6; k++) {
-        const book = put(shelf, makeMesh(softBox(0.09, 0.26 + ((k + row) % 3) * 0.03, 0.22), mat(bookColors[(k + row * 2) % bookColors.length]), false), -0.3 + k * 0.12, y + 0.12, 0.07);
-        book.rotation.z = k === 5 ? 0.25 : 0;
-      }
-    });
+    PS.bookcase(shelf);
     island.obstacles.push({ x: 3.3, z: -0.9, w: 0.5, d: 1.0 });
     island.treeFilter = (x, z) => z < -1.7 || Math.abs(x) > 3.7;
     island.treeLimit = 3;
@@ -1875,6 +1681,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const field = flatMesh(shapeOf(trackRing(inner)), C.infield, TOP + 0.01, lifted(-1));
     fieldMaterials(track, field, center);
     g.add(track, field);
+    PS.raceTrim(g, TRACK, TOP);
     // 八條白線分出七條跑道
     for (let i = 0; i <= lanes; i++) {
       const r = inner + i * laneWidth;
@@ -1911,7 +1718,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     // 起跑線兩頭的旗子
     [[inner - 0.3, C.sun], [outer + 0.3, C.pink]].forEach(([z, color]) => {
-      put(g, makeFlag(color, 1.1), center.x + startX, TOP, center.z + z);
+      put(g, PS.pennant(color, 1.1), center.x + startX, TOP, center.z + z);
       island.obstacles.push({ x: center.x + startX, z: center.z + z, r: 0.12 });
     });
     // 跑道後面的大招牌
@@ -1920,7 +1727,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     sign.position.set(center.x, TOP, signZ);
     g.add(sign);
     [-2.1, 2.1].forEach((x) => {
-      put(sign, makeMesh(new THREE.CylinderGeometry(0.07, 0.09, 1.7, 8), mat(C.woodDark)), x, 0.85, 0);
+
       island.obstacles.push({ x: center.x + x, z: signZ, r: 0.2 });
     });
     const signTexture = paintTexture(768, 160, (ctx, w, h) => {
@@ -1937,7 +1744,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       ctx.fillText('★ 跑步田徑場 ★', w / 2, h / 2 + 4);
     });
     put(sign, new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.94), new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, toneMapped: false })), 0, 1.5, 0.1);
-    trackDetails(sign);
+    PS.stadium(sign);
     pickable(sign, { type: 'island', id: island.id });
     // 要去比賽的貓先到起跑線旁邊集合
     race.island = island;
@@ -2049,7 +1856,7 @@ export function createScene(container, { cats: catData, present = null, open = n
         plankMatrices.push(new THREE.Matrix4().compose(
           new THREE.Vector3(a.x + (b.x - a.x) * t, TOP - 0.008, a.z + (b.z - a.z) * t),
           new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle),
-          new THREE.Vector3(1, 1, 1),
+          new THREE.Vector3(1.51, 1, 1),
         ));
       }
       const px = Math.cos(angle);
@@ -2072,7 +1879,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     // 轉角的平臺
     pts.slice(1, -1).forEach((p) => {
-      plankMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, TOP - 0.008, p.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 4.1)));
+      plankMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, TOP - 0.008, p.z), new THREE.Quaternion(), new THREE.Vector3(1.51, 1, 5.62)));
     });
     // 兩端橋頭，接到島上的步道
     const heads = ends.map(({ island, ux, uz, edge }) => {
@@ -2103,7 +1910,7 @@ export function createScene(container, { cats: catData, present = null, open = n
   plankMatrices.forEach((m, i) => planks.setMatrixAt(i, m));
   planks.castShadow = true;
   planks.receiveShadow = true;
-  finishPlanks(planks);
+  finishPlanks(planks);PK.studs(scene,planks);
   scene.add(planks);
   scene.add(makeMesh(mergeGeometries(beamGeos, false), mat(C.plankDark), false, true));
   if (pillarGeos.length) scene.add(makeMesh(mergeGeometries(pillarGeos, false), mat(C.woodDark), false, false));
@@ -2145,40 +1952,15 @@ export function createScene(container, { cats: catData, present = null, open = n
     if (island.strips.length) island.group.add(makeMesh(mergeGeometries(island.strips, false), mat(C.path), false, true));
   });
   islands.forEach((island) => finishGround(island, mat(C.path)));
-  const flowerColors = [0xffbda7, 0xffce65, 0xffefcc, 0xffffff];
-  const flowerSpots = [];
-  islands.forEach((island) => (island.flowers || []).forEach(([x, z]) => {
-    for (let k = 0; k < 4; k++) flowerSpots.push([island.cx + x + (random() - 0.5) * 0.3, island.cz + z + (random() - 0.5) * 0.3, k]);
-  }));
-  flowerColors.forEach((color, ci) => {
-    const list = flowerSpots.filter((s) => s[2] % flowerColors.length === ci);
-    const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 0), mat(color), list.length);
-    list.forEach(([x, z], i) => flowers.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, TOP + 0.06, z)));
-    scene.add(flowers);
-  });
-
-  // 雲
-  const clouds = [];
-  for (let i = 0; i < 7; i++) {
-    const parts = [];
-    for (let k = 0; k < 4; k++) {
-      const g = new THREE.IcosahedronGeometry(0.9 + random() * 0.7, 2);
-      g.translate(k * 1.1 - 1.6 + random() * 0.4, random() * 0.4, random() * 0.6);
-      parts.push(g);
-    }
-    const cloud = makeMesh(mergeGeometries(parts, false), mat(C.white, { flatShading: false, transparent: true, opacity: 0.92 }), false, false);
-    cloud.scale.set(1.65, 0.7, 1.3);
-    cloud.position.set(-40 + random() * 80, 8 + random() * 4, -56 + random() * 12);
-    cloud.userData.speed = 0.25 + random() * 0.3;
-    scene.add(cloud);
-    clouds.push(cloud);
-  }
+  for(const island of islands)for(const bed of island.flowers||[])for(let k=0;k<8;k++)random();
+  for(let i=0;i<7*19;i++)random();
+  const clouds=Array.from({length:23},(_,i)=>{const cloud=cotton(i);cloud.scale.setScalar(.72+(i%5)*.135);scene.add(cloud);return cloud;});
   const weather = createWeatherScene({ scene, camera, water, sun, ambient, fill, clouds, controls, reducedMotion });
 
   const landscape = forestLight({ scene, sun, ambient, water, renderer, controls, camera, islands, reducedMotion });
 
   // 偶爾有魚跳出海面
-  const jumper = makeFish(0xff8a3d);
+  const jumper = PK.koi(0xff8a3d);
   jumper.scale.setScalar(1.6);
   jumper.visible = false;
   scene.add(jumper);
@@ -2211,6 +1993,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     need.className = 'island-pill__need';
     need.hidden = true;
     button.append(need);
+    if(island.id==='high')button.classList.add('high-nameplate');
     island.pill = button;
     island.pillNeed = need;
     button.addEventListener('click', (event) => {
@@ -2260,6 +2043,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       cat.model.root.visible = false;
     }
   });
+  models?.attach(scene, camera, cats, reducedMotion);
   const presentCats = () => cats.filter((c) => !c.away);
 
   // ---------- 島上的大人貓：兩腳站著，不參加比賽 ----------
@@ -2290,13 +2074,13 @@ export function createScene(container, { cats: catData, present = null, open = n
 
   // 貓貓教練：頭上綁頭帶，到處找晃來晃去的貓
   const coach = Object.assign(
-    makeHelper({ index: -1, name: '貓貓教練', coat: { label: '教練', body: '#FAF8F3', eye: '#5DAE5A' }, size: 1.12, chubby: 1, speed: 1.2 }, addHeadband, 'cat-tag--coach', 'coach'),
+    makeHelper({ index: -1, name: '貓貓教練', coat: { label: '教練', body: '#FAF8F3', eye: '#5DAE5A' }, size: 1.12, chubby: 1, speed: 1.2 },m=>decorateRole(m,'coach'), 'cat-tag--coach', 'coach'),
     { purpose: 'patrol', doing: '在島上巡邏', target: null, talkLevel: null, sent: 0, scanT: 0 },
   );
 
   // 貓貓老師：戴圓眼鏡，站在學習數學島的黑板前，桐桐改錯作業時會提醒她
   const teacher = Object.assign(
-    makeHelper({ index: -2, name: '貓貓老師', coat: { label: '老師', body: '#A4A9B1', stripe: '#7F858E', muzzle: '#E6E8EC' }, size: 1.1, chubby: 1.05, speed: 0.8 }, addGlasses, 'cat-tag--teacher', 'teacher'),
+    makeHelper({ index: -2, name: '貓貓老師', coat: { label: '老師', body: '#A4A9B1', stripe: '#7F858E', muzzle: '#E6E8EC' }, size: 1.1, chubby: 1.05, speed: 0.8 },m=>decorateRole(m,'teacher'), 'cat-tag--teacher', 'teacher'),
     { mode: 'class', timer: 4, sayT: 0, doing: '在學習數學島上課' },
   );
   if (learn.teacherPos) {
@@ -2308,6 +2092,7 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   // ---------- 島主：玩家自己。選了樣子才會出現在島上 ----------
+  models?.roles(coach,teacher);
   const owner = {
     index: -3, name: '島主', kind: '', model: null, pp: { ...POSES.upright }, bubbleY: 1.3, size: 1.1, speed: 1.2,
     pos: new THREE.Vector3(), heading: 0, targetHeading: 0, hop: 0, moving: false,
@@ -2321,7 +2106,81 @@ export function createScene(container, { cats: catData, present = null, open = n
   owner.tagName = document.createElement('span');
   owner.tagEl.append(owner.tagName);
   owner.tag = new CSS2DObject(owner.tagEl);
-  const labels = mapLabels(labelRenderer.domElement, islands, learn.pileTag, owner.tag);
+  // Three independent podiums. Animate within each slot, never over a neighbour.
+  const results = document.createElement('div');
+  results.className = 'jump-results';
+  results.setAttribute('aria-label', '各座跳臺的成績');
+  const bottom = container.closest('.app')?.querySelector('#bottom') ?? container;
+  bottom.prepend(results);
+  const scoreSlots = new Map();
+  for (const p of platforms) {
+    const level = LEVELS[p.level];
+    const slot = document.createElement('div');
+    slot.className = 'jump-slot';
+    slot.dataset.level = p.id;
+    slot.style.gridColumn = String(level.stars);
+    slot.style.setProperty('--ribbon', level.color);
+    results.append(slot);
+    scoreSlots.set(p.id, { slot, queue: [], until: 0 });
+  }
+  function enqueuePeak(cat, p, el, j) {
+    const entry = scoreSlots.get(p.id);
+    const cap = document.createElement('strong');
+    cap.className = 'jump-caption';
+    const note = el.querySelector('em');
+    const grade = LEVELS[p.level];
+    const stars = document.createElement('i');
+    stars.textContent = '★'.repeat(grade.stars);
+    stars.setAttribute('aria-hidden', 'true');
+    const caption = note || document.createElement('em');
+    if (!note) caption.textContent = grade.name;
+    cap.append(stars, caption);
+    el.prepend(cap);
+    const wrap = document.createElement('div');
+    wrap.className = 'floating-score';
+    wrap.setAttribute('aria-label', grade.name + ' ' + cat.name + ' ' + caption.textContent + ' ' + j.cm + ' 公分');
+    wrap.append(el);
+    entry.queue.push({ wrap, cat, peak: cat.pos.clone(), player: j.tong });
+  }
+  const scoreProjection = new THREE.Vector3();
+  function tickScores(t) {
+    for (const [id, s] of scoreSlots) {
+      if (s.current && t >= s.until) {
+        s.current.wrap.remove();
+        s.current = null;
+      }
+      if (!s.current && s.queue.length) {
+        s.current = s.queue.shift();
+        s.until = t + 2.6;
+        s.slot.replaceChildren(s.current.wrap);
+      }
+      if (!s.current) continue;
+      const a = s.current;
+      // A close-up keeps just the relevant platform. Other results stay in the leaderboard.
+      const pt = scoreProjection.copy(a.peak).project(camera);
+      const show =
+        focusId === 'overview' ||
+        (focusId === id && !a.player) ||
+        followed === a.cat ||
+        (!followed &&
+          !platformById[focusId] &&
+          focusId !== 'track' &&
+          focusId !== 'stage' &&
+          Math.abs(pt.x) < 1 &&
+          Math.abs(pt.y) < 1 &&
+          Math.abs(pt.z) < 1);
+      if (a.wrap.hidden === show) a.wrap.hidden = !show;
+    }
+  }
+
+  const labels = mapLabels(
+    labelRenderer.domElement,
+    islands,
+    learn.pileTag,
+    owner.tag,
+    platforms.flatMap((p) => [p.markerTag, p.bestTag]),
+    platforms,
+  );
 
   let champions = [];
   function championSlot(cat) {
@@ -2376,7 +2235,7 @@ export function createScene(container, { cats: catData, present = null, open = n
 
   function setPath(cat, pts, speed, then) {
     cat.path = pts;
-    cat.pi = 0;
+    cat.pi = 0;cat.cartonProgress=0;
     cat.pathSpeed = speed;
     cat.onArrive = then;
     cat.segLen = pts.length ? cat.pos.distanceTo(pts[0]) : 0;
@@ -2388,7 +2247,28 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   function followPath(cat, dt) {
-    let move = cat.pathSpeed * dt;
+    const p = platformById[cat.platform];
+    let speed = cat.pathSpeed;
+    if (p?.user && cat.state === 'walk') {
+      if (cat.purpose === 'climb') speed = 2.5;
+      else if (cat.purpose === 'jump' && p.incoming.has(cat.index)) {
+        const vacant = p.ready === null && p.climber === null && !p.queue.length;
+        if (vacant && cat.rushPath !== cat.path) {
+          cat.rushPath = cat.path;
+          let length = cat.pos.distanceTo(cat.path[cat.pi]);
+          for (let i = cat.pi + 1; i < cat.path.length; i++) length += cat.path[i - 1].distanceTo(cat.path[i]);
+          cat.runIn = Math.min(10, Math.max(3.1, length / 3.2));
+        }
+        speed = Math.max(speed, vacant ? cat.runIn : 2.8);
+      }
+    }
+    cat.travellingFast = speed > 1.3;
+    if (cat.path?.[cat.pi]?.carton) {
+      parcelFlight(cat, dt);
+      return;
+    }
+
+    let move = speed * dt;
     cat.moving = false;
     while (cat.path && move > 0) {
       const target = cat.path[cat.pi];
@@ -2416,7 +2296,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       cat.pos.z += (dz / d) * move;
       if (Math.hypot(dx, dz) > 0.02) cat.targetHeading = Math.atan2(dx, dz);
       const progress = cat.segLen > 0 ? 1 - (d - move) / cat.segLen : 1;
-      cat.hop = target.hop ? Math.sin(Math.PI * Math.min(1, Math.max(0, progress))) * 0.24 : 0;
+      cat.hop = target.hop ? Math.sin(Math.PI * Math.min(1, Math.max(0, progress))) * (target.carton ? .55 : .24) : 0;
       cat.moving = true;
       move = 0;
     }
@@ -2427,7 +2307,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const here = nodes[cat.node];
     if (cat.pos.distanceTo(here.v) > 0.05) {
       const p = here.v.clone();
-      if (Math.abs(cat.pos.y - p.y) > 0.05) p.hop = true;
+      if(cat.spot?.box){p.hop=true;p.carton='out'}else if (Math.abs(cat.pos.y - p.y) > 0.05) p.hop = true;
       pts.push(p);
     }
     routePoints(cat.node, toId).forEach((p) => pts.push(p));
@@ -2443,7 +2323,7 @@ export function createScene(container, { cats: catData, present = null, open = n
 
   function hopInto(cat, spot, then) {
     const p = spot.pos.clone();
-    p.hop = Math.abs(p.y - cat.pos.y) > 0.03 || spot.poses.includes('inbox');
+    p.hop = Math.abs(p.y - cat.pos.y) > 0.03 || spot.poses.includes('inbox');if(spot.box)p.carton='in';
     cat.state = 'walk';
     setPath(cat, [p], Math.min(cat.speed, 0.8), () => {
       cat.spot = spot;
@@ -2783,7 +2663,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     if (name === 'bow') return;
     const label = TRICKS[name].label;
     if (!cat.tricks.includes(label)) cat.tricks.push(label);
-    say(cat, `${label}！`, 1.7, 'trick-tag');
+    if (!platformById[focusId]) say(cat, `${label}！`, 1.7, 'trick-tag');
     if (name === 'sing') say(cat, '♪ ♫ ♪', 2.6, 'notes');
     cat.doing = `在表演區表演${label}`;
     audienceCats().forEach((c) => {
@@ -3194,15 +3074,15 @@ export function createScene(container, { cats: catData, present = null, open = n
     owner.food = null;
     owner.eating = false;
     owner.kind = kind;
-    owner.model = null;
+    owner.model = null;models?.owner(null);
     if (!kind) return;
     let model;
     if (kind === 'cat') {
       model = buildCatModel({ index: owner.index, name: '島主', coat: { label: '島主', body: '#F2A35A', stripe: '#DD7F33', muzzle: '#FFE6C9' }, size: 1.18, chubby: 1, speed: 1.2 });
-      model.crown.visible = true;
+      model.crown.visible = true;decorateRole(model,'owner');
       model.isCat = true;
       owner.bubbleY = 1.2;
-      owner.tag.position.set(0, 0.98, 0);
+      owner.tag.position.set(0, 1.02, 0);
     } else {
       model = buildHuman(kind);
       owner.bubbleY = model.height + 0.62;
@@ -3216,7 +3096,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     model.root.visible = !owner.asleep;
     model.root.add(owner.tag);
     scene.add(model.root);
-    owner.model = model;
+    owner.model = model;models?.owner(owner);
     if (!owner.placed) {
       owner.placed = true;
       owner.node = ownerHome.doorNode;
@@ -3942,6 +3822,7 @@ export function createScene(container, { cats: catData, present = null, open = n
         p = options.find((o) => (r -= weight(o)) <= 0) || options[0];
       }
     }
+    cat.rushPath=null;
     p.incoming.add(cat.index);
     cat.platform = p.id;
     go(cat, p.queueNode, () => {
@@ -4106,12 +3987,16 @@ export function createScene(container, { cats: catData, present = null, open = n
       decide(cat);
       return;
     }
+    const aheadCat=k===0 ? p.climber : p.queue[k-1];
     const slot = p.slots[Math.min(k, p.slots.length - 1)];
+    if(aheadCat!=null && cat.pos.distanceToSquared(cats[aheadCat].pos)<.67**2 && slot.distanceToSquared(cats[aheadCat].pos)<.67**2){
+      cat.moving=false;cat.pose='stand';return;
+    }
     const dx = slot.x - cat.pos.x;
     const dz = slot.z - cat.pos.z;
     const d = Math.hypot(dx, dz);
     if (d > 0.02) {
-      const step = Math.min(d, 0.75 * dt);
+      const step = Math.min(d, (p.user?2.2:.75) * dt);
       cat.pos.x += (dx / d) * step;
       cat.pos.z += (dz / d) * step;
       cat.pos.y = slot.y;
@@ -4159,7 +4044,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     if (p.user) {
       p.summonTimer -= dt;
       if (p.summonTimer <= 0) {
-        p.summonTimer = 1.2;
+        p.summonTimer = .55;
         summon(p);
       }
     }
@@ -4292,13 +4177,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       note.textContent = '完美！';
       el.prepend(note);
     }
-    // CSS2D 每一幀都會改外層的 transform，動畫放在內層
-    const wrap = document.createElement('div');
-    wrap.append(el);
-    const label = new CSS2DObject(wrap);
-    label.position.set(cat.pos.x, cat.pos.y + 0.75, cat.pos.z);
-    scene.add(label);
-    transient.push({ object: label, until: clock.elapsedTime + 2.6 });
+    enqueuePeak(cat,p,el,j);
     p.marker.visible = true;
     p.marker.position.y = j.peak;
     p.markerEl.textContent = String(j.cm);
@@ -4309,11 +4188,12 @@ export function createScene(container, { cats: catData, present = null, open = n
     switch (cat.state) {
       case 'walk':
         followPath(cat, dt);
-        if (cat.moving) cat.pose = cat.pathSpeed > 1.3 ? 'run' : 'walk';
+        if (cat.moving) cat.pose = cat.travellingFast && cat.purpose!=='climb' ? 'run' : 'walk';
         break;
       case 'idle':
       case 'rest':
         // 被點到的紙箱貓探頭出來；臺下的觀眾拍手
+        if(cat.followed && cat.spot?.box)cat.peekT=Math.max(.5,cat.peekT||0);
         if (cat.peekT > 0) {
           cat.peekT -= dt;
           cat.pose = cat.peekT > 0 ? 'sit' : cat.restPose;
@@ -4333,7 +4213,7 @@ export function createScene(container, { cats: catData, present = null, open = n
         break;
       case 'inside':
         cat.timer -= dt;
-        if (cat.timer <= 0) leaveHouse(cat);
+        if (cat.timer <= 0 || cat.followed) leaveHouse(cat);
         break;
       case 'queue':
         stepQueue(cat, dt);
@@ -4408,7 +4288,11 @@ export function createScene(container, { cats: catData, present = null, open = n
     const groomBob = cat.pose === 'groom' ? Math.sin(t * 7 + cat.phase) * 0.1 : 0;
     const writeBob = cat.pose === 'write' ? Math.sin(t * 2.4 + cat.phase) * 0.06 : 0;
     const singSway = cat.pose === 'sing' ? Math.sin(t * 3.2 + cat.phase) * 0.25 : 0;
-    m.head.rotation.set(pp.hp + eatBob + groomBob + writeBob + nod, pp.hy * cat.tailSide + cat.look, pp.hr * cat.tailSide + singSway);
+    m.head.rotation.set(
+      pp.hp + eatBob + groomBob + writeBob + nod,
+      pp.hy * cat.tailSide + cat.look,
+      pp.hr * cat.tailSide + singSway,
+    );
     const wag = Math.sin(t * 2.6 + cat.phase);
     const side = pp.side * cat.tailSide;
     m.tail[0].rotation.set(pp.tail, 0, side * 0.35 + pp.wag * wag);
@@ -4423,12 +4307,121 @@ export function createScene(container, { cats: catData, present = null, open = n
     m.spin.scale.set(1 + cat.squash * 0.25, 1 - cat.squash * 0.32 + breathe, 1 + cat.squash * 0.25);
     cat.heading = dampAngle(cat.heading, cat.targetHeading, 10, dt);
     m.root.position.set(cat.pos.x, cat.pos.y + cat.hop, cat.pos.z);
-    m.root.rotation.y = cat.heading + cat.spinY;
+    const ramp = cat.purpose === 'climb' && cat.state === 'walk' && platformById[cat.platform];
+    let tilt = 0;
+    if (ramp) {
+      const along = cat.pos.x - ramp.rampBase.x - 0.05,
+        run = ramp.lane.run;
+      const step = 0.18 * cat.size;
+      const a = THREE.MathUtils.clamp((along - step) / run, 0, 1) * ramp.H;
+      const b = THREE.MathUtils.clamp((along + step) / run, 0, 1) * ramp.H;
+      tilt = Math.atan2(b - a, 2 * step);
+      m.root.position.y = Math.max(m.root.position.y, TOP + (a + b) * 0.5 + 0.023);
+    }
+    m.root.rotation.set(0, cat.heading + cat.spinY, tilt, 'ZYX');
     if (cat.greet > 0) cat.greet = Math.max(0, cat.greet - dt);
+    m.head.position.y = 0.23;
     animateClay(cat, t, reducedMotion, camera);
+    // Keep a curled-up cat centered below the rim, with a separate pose for peeking.
+    const parcel = cat.state === 'rest' && cat.spot?.box;
+    const standing = THREE.MathUtils.smoothstep(-pp.pitch, 0.55, 1.42);
+    m.rig.position.z += 0.219 * standing;
+    m.head.position.y -= 0.17 * standing;
+    m.head.position.z = 0.31 + 0.012 * standing;
+    m.tail[0].scale.setScalar(1);
+    if (parcel) {
+      const size = parcel.scale.x;
+      const peek = cat.peekT > 0;
+      const height = (peek ? 0.49 : cat.pose === 'hide' ? 0.107 : 0.283) * size;
+      cat.boxY = damp(cat.boxY ?? height, height, 19, dt);
+      const shrink = ((peek ? 0.861 : 0.791) * size) / cat.size;
+      m.spin.scale.setScalar(shrink);
+      m.rig.rotation.x = 0;
+      m.rig.position.y = ((cat.boxY - 0.03) / cat.size - 0.2) / shrink - 0.312;
+      m.head.rotation.x = peek ? -0.19 : 0.02;
+      m.head.rotation.y *= 0.33;
+      m.head.position.z = 0.178;
+      m.tail[0].scale.setScalar(0.001);
+    } else {
+      cat.boxY = undefined;
+      const step = cat.path?.[cat.pi];
+      if (step?.carton) {
+        const tuck = step.carton === 'out' ? cat.cartonProgress : 1 - cat.cartonProgress;
+        const extend = THREE.MathUtils.smoothstep(tuck, 0.1, 0.25);
+        m.spin.scale.multiplyScalar(THREE.MathUtils.lerp(0.69 / cat.size, 1, extend));
+        m.head.position.z = THREE.MathUtils.lerp(0.13, 0.31, extend);
+      }
+    }
   }
 
-  // ---------- 開場：每座跳臺一隻在跳板上、兩隻排隊，其他的散在各島 ----------
+  // A box opens directly onto the walking loop. Pick a clear landing on
+  // that loop after all neighbours have been placed, in both directions.
+  function nearParcel(v, r) {
+    for (const spot of boxSpots) {
+      if (
+        Math.abs(v.x - spot.pos.x) < r &&
+        Math.abs(v.z - spot.pos.z) < r &&
+        (v.x - spot.pos.x) ** 2 + (v.z - spot.pos.z) ** 2 < r * r
+      )
+        return true;
+    }
+    return false;
+  }
+  for (const spot of boxSpots) {
+    const island = islandById[spot.island];
+    let best = null,
+      score = Infinity;
+    const ring = island.ringNodes;
+    for (let i = 0; i < ring.length; i++) {
+      const left = nodes[ring[i]],
+        right = nodes[ring[(i + 1) % ring.length]];
+      for (let k = 0; k < 8; k++) {
+        const t = k / 8,
+          point = left.v.clone().lerp(right.v, t);
+        if (nearParcel(point, 0.89)) continue;
+        const cost = point.distanceTo(spot.pos);
+        if (cost >= score) continue;
+        best = { left, right, point };
+        score = cost;
+      }
+    }
+    if (!best) continue;
+    const { left, right, point } = best;
+    // A private approach connects only to adjacent nodes on this edge.
+    const id = addNode(island, point.x - island.cx, point.z - island.cz, 'parcel');
+    link(id, left.id);
+    link(id, right.id);
+    spot.node = id;
+    spot.face = Math.atan2(point.x - spot.pos.x, point.z - spot.pos.z);
+  }
+  function parcelFlight(c, dt) {
+    const dest = c.path[c.pi];
+    const origin = (dest.start ??= c.pos.clone());
+    const length = origin.distanceTo(dest);
+    const duration = 0.72 + Math.min(2.8, length) * 0.136;
+    const t = (c.cartonProgress = Math.min(1, c.cartonProgress + dt / duration));
+    const blend = THREE.MathUtils.smoothstep(t, 0.18, 0.82);
+    c.pos.lerpVectors(origin, dest, blend);
+    c.targetHeading = Math.atan2(dest.x - origin.x, dest.z - origin.z);
+    c.moving = true;
+    // Rise and tuck first, cross the flaps above their tallest corner, then
+    // lower the feet. Walking speed cannot shorten this part of the jump.
+    c.hop = (0.82 + Math.min(0.36, length * 0.11)) * 4 * t * (1 - t);
+    if (t < 1) return;
+    c.pos.copy(dest);
+    c.cartonProgress = 0;
+    c.hop = 0;
+    if (++c.pi < c.path.length) {
+      c.segLen = c.pos.distanceTo(c.path[c.pi]);
+      return;
+    }
+    const then = c.onArrive;
+    c.path = null;
+    c.onArrive = null;
+    if (then) then();
+  }
+
+  // 開場
   (function seedCats() {
     const order = presentCats().map((c) => c.index).sort(() => random() - 0.5);
     let i = 0;
@@ -4518,6 +4511,194 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   // insets：介面浮層在畫面上佔掉的像素，讓目標落在剩下可見區的中間
+  // Probe real, two-sided island geometry. A ray starting *inside* the stage
+  // backdrop still has to see the surface between the lens and the subject.
+  const viewRay = new THREE.Raycaster(),
+    probe = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const probeHits = [],
+    viewBox = new THREE.Box3(),
+    nearMeshes = [],
+    nearResidents = [];
+  const faceProbe = new THREE.Vector3(),
+    nearHead = new THREE.Vector3();
+  function headAt(cat, out) {
+    const m = cat.model;
+    // A scene handoff can happen before the first pose has run.
+    if (!m?.head?.isObject3D || m.root.position.distanceToSquared(visibleAt(cat)) > 0.25) return false;
+    m.head.getWorldPosition(out);
+    return out.distanceToSquared(visibleAt(cat)) < 2.25;
+  }
+  const viewPoint = new THREE.Vector3(),
+    aim = new THREE.Vector3(),
+    testPoint = new THREE.Vector3(),
+    sideways = new THREE.Vector3();
+  const checkedPosition = new THREE.Vector3(),
+    checkedLens = new THREE.Vector3();
+  let lastViewCheck = -Infinity,
+    viewInsets = {},
+    guardBlocked = 0;
+  const eyeLevel = (cat) => (cat === owner ? 0.56 : cat === coach ? 0.5 : 0.35);
+  function nearby(cat) {
+    nearMeshes.length = nearResidents.length = 0;
+    const reach = cat === owner ? 8 : 4.8;
+    for (const island of islands) {
+      if (Math.hypot(island.cx - visibleAt(cat).x, island.cz - visibleAt(cat).z) > island.radius + reach + 2) continue;
+      island.group.updateWorldMatrix(true, false);
+      function collect(o) {
+        // The forest controller handles tree occlusion, including shade.
+        if (!o.visible || o.userData.tungTree) return;
+        if (o.isMesh && !o.isInstancedMesh && o.material.visible !== false && o.material.opacity > 0.62) {
+          const g = o.geometry;
+          if (!g.boundingBox) g.computeBoundingBox();
+          o.updateWorldMatrix(true, false);
+          viewBox.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+          if (viewBox.max.y > visibleAt(cat).y + 0.18 && viewBox.distanceToPoint(visibleAt(cat)) < reach) nearMeshes.push(o);
+        }
+        for (const child of o.children) collect(child);
+      }
+      collect(island.group);
+    }
+    for (const other of [...cats, owner, teacher, coach]) {
+      if (
+        other !== cat &&
+        !other.away &&
+        other.model?.root.visible &&
+        visibleAt(other).distanceToSquared(visibleAt(cat)) < reach * reach
+      )
+        nearResidents.push(other);
+    }
+    const upright = cat.index < 0 || cat.pp?.pitch < -0.94;
+    const lift = cat.spot?.box && cat.state === 'rest' ? 0.52 : upright ? 0.52 : 0.34;
+    aim.copy(visibleAt(cat));
+    aim.y += (cat.hop || 0) + lift;
+    // A cat's face is in front of the torso. Test the silhouette, including the
+    // cheek on the far side of the lens axis, not just a ray through its feet.
+    const lead = upright ? 0.035 : cat.spot?.box ? 0.065 : 0.185;
+    const radius = cat.size || 1;
+    if (!cat.spot?.box && headAt(cat, faceProbe)) return;
+    faceProbe.set(Math.sin(cat.heading) * lead * radius, 0.055, Math.cos(cat.heading) * lead * radius).add(aim);
+  }
+  function clearLine(cameraPoint, point) {
+    const dir = viewRay.ray.direction;
+    dir.subVectors(point, cameraPoint);
+    const length = dir.length();
+    if (length < 0.44) return true;
+    dir.divideScalar(length);
+    viewRay.ray.origin.copy(cameraPoint);
+    viewRay.near = 0.008;
+    viewRay.far = length - 0.105;
+    for (const m of nearMeshes) {
+      if (!viewRay.ray.intersectsBox(viewBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld))) continue;
+      probe.geometry = m.geometry;
+      probe.matrixWorld.copy(m.matrixWorld);
+      probeHits.length = 0;
+      probe.raycast(viewRay, probeHits);
+      if (probeHits.length) return false;
+    }
+    return true;
+  }
+  function visibility(from, includeNeighbours) {
+    if (!clearLine(from, aim)) return 0;
+    let score = 4;
+    // Avoid lining up two faces. A neighbour never masks a wall hit.
+    if (includeNeighbours)
+      for (const other of nearResidents) {
+        testPoint.copy(visibleAt(other));
+        testPoint.y += (other.hop || 0) + (other.index < 0 ? 0.56 : 0.34);
+        const dist2 = (viewRay.far + 0.04) ** 2;
+        if (
+          (testPoint.distanceToSquared(from) < dist2 && viewRay.ray.distanceSqToPoint(testPoint) < 0.34 ** 2) ||
+          (headAt(other, nearHead) &&
+            nearHead.distanceToSquared(from) < dist2 &&
+            viewRay.ray.distanceSqToPoint(nearHead) < 0.34 ** 2)
+        ) {
+          score -= 2;
+          break;
+        }
+      }
+    {
+      sideways.subVectors(from, aim).setY(0).normalize();
+      sideways.set(sideways.z, 0, -sideways.x);
+      if (!clearLine(from, faceProbe)) score -= 0.75;
+      for (const sign of [-1, 1]) {
+        if (!clearLine(from, testPoint.copy(aim).addScaledVector(sideways, 0.31 * sign))) score -= 0.25;
+        if (!clearLine(from, testPoint.copy(faceProbe).addScaledVector(sideways, 0.14 * sign))) score -= 0.35;
+        if (!clearLine(from, testPoint.copy(faceProbe).addScaledVector(sideways, 0.255 * sign))) score -= 0.25;
+      }
+    }
+    return score;
+  }
+  function chooseView(cat, insets, prior) {
+    viewInsets = insets;
+    guardBlocked = 0;
+    lastViewCheck = performance.now();
+    nearby(cat);
+    const primary =
+      prior ||
+      (cat === owner
+        ? new THREE.Vector3(0, 3.5, 5.4)
+        : new THREE.Vector3(Math.sin(cat.heading + 0.38) * 3, 1.46, Math.cos(cat.heading + 0.38) * 3));
+    const azimuth = Math.atan2(primary.x, primary.z),
+      distance = primary.length();
+    const pitch = Math.atan2(primary.y, Math.hypot(primary.x, primary.z));
+    let best = -1,
+      offset = primary;
+    for (const [turn, rise] of [
+      [0, pitch],
+      [0, 0.88],
+      [0.78, 0.59],
+      [-0.78, 0.59],
+      [1.56, 0.62],
+      [-1.56, 0.62],
+      [2.36, 0.69],
+      [-2.36, 0.69],
+      [Math.PI, 0.65],
+      [0, 1.23],
+      [Math.PI, 1.24],
+      [0, 1.45],
+    ]) {
+      const next = new THREE.Vector3().setFromSphericalCoords(distance, Math.PI / 2 - rise, azimuth + turn);
+      viewPoint.copy(visibleAt(cat)).add(framedShift(next, insets)).add(next);
+      viewPoint.y += eyeLevel(cat);
+      const score = visibility(viewPoint, true);
+      if (score > best) {
+        best = score;
+        offset = next;
+      }
+      if (score === 4) break;
+    }
+    if (best <= 0) offset = new THREE.Vector3().setFromSphericalCoords(distance, 0.13, azimuth);
+    return offset;
+  }
+  function guardView(now) {
+    if (now - lastViewCheck < 150) return;
+    if (
+      !guardBlocked &&
+      now - lastViewCheck < 310 &&
+      checkedPosition.distanceToSquared(visibleAt(followed)) < 0.005 &&
+      checkedLens.distanceToSquared(camera.position) < 0.014
+    )
+      return;
+    lastViewCheck = now;
+    checkedPosition.copy(visibleAt(followed));
+    checkedLens.copy(camera.position);
+    nearby(followed);
+    // Require a sustained obstruction before adjusting during a walk.
+    const clear = visibility(camera.position, true);
+    if (clear === 4) {
+      guardBlocked = 0;
+      return;
+    }
+    if (++guardBlocked < 2 && clear > 2) return;
+    const prior = camera.position.clone().sub(controls.target);
+    const offset = chooseView(followed, viewInsets, prior);
+    if (prior.distanceToSquared(offset) < 0.01) return;
+    const shift = framedShift(offset, viewInsets);
+    shift.y += eyeLevel(followed);
+    const target = visibleAt(followed).clone().add(shift);
+    startFlight(target.clone().add(offset), target, 230, { offset, shift });
+  }
+
   function framedShift(offset, insets = {}) {
     const up = new THREE.Vector3(0, 1, 0);
     const forward = offset.clone().negate().normalize();
@@ -4531,7 +4712,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     const halfH = offset.length() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const halfW = halfH * camera.aspect;
     return new THREE.Vector3()
-      .addScaledVector(right, -(left / width) * halfW)
+      .addScaledVector(right, (((insets.right||0)-left) / width) * halfW)
       .addScaledVector(camUp, -((bottom - top) / height) * halfH);
   }
 
@@ -4539,6 +4720,444 @@ export function createScene(container, { cats: catData, present = null, open = n
   let focusId = 'overview';
   let followed = null;
   let lastFollow = null;
+  // CSS2D uses transform to project each tag. Offsets are applied as margins
+  // so the 3D position, framing and picking stay attached to the right cat.
+  const heads = [],
+    tagPoint = new THREE.Vector3(),
+    viewSpace = new THREE.Vector3();
+  // Positions are in the CSS2D layer. Prefix order gives the selected
+  // character first choice, then leaves room for the other visible cats.
+  const placedNames = [],
+    shifted = new Set();
+  const previous = { cat: null };
+  const offsets = [[0, 0]];
+  for (const d of [14, 28, 42, 56, 70, 84, 98]) {
+    offsets.push(
+      [0, d],
+      [0, -d],
+      [d, 0],
+      [-d, 0],
+      [d * 0.65, d * 0.7],
+      [-d * 0.65, d * 0.7],
+      [d * 0.65, -d * 0.7],
+      [-d * 0.65, -d * 0.7],
+    );
+  }
+  function placeNames() {
+    renderer.getSize(nameSize);
+    const w = nameSize.x,
+      h = nameSize.y,
+      hw = w / 2,
+      hh = h / 2;
+    let count = 0,
+      used = 0;
+    // Build the face disks once. All candidates then share the same list.
+    for (const c of neighbours) {
+      if (c.away || !c.model?.root?.visible || !c.model?.head?.isObject3D) continue;
+      const pt = tagPoint.set(0, 0.082, -0.057).applyMatrix4(c.model.head.matrixWorld);
+      const depth = -viewSpace.copy(pt).applyMatrix4(camera.matrixWorldInverse).z;
+      if (depth <= 0 || depth > 11) continue;
+      const r = (hh * 0.36 * camera.projectionMatrix.elements[5] * Math.max(1, c.size || 1)) / depth;
+      pt.project(camera);
+      const x = (pt.x + 1) * hw,
+        y = (1 - pt.y) * hh;
+      if (x + r < 0 || x - r > w || y + r < 0 || y - r > h) continue;
+      const disk = (heads[used] ??= {});
+      disk.x = x;
+      disk.y = y;
+      disk.r = r;
+      used++;
+    }
+    function free(x, y, pad) {
+      if (y < 17 || y > h - 18 || x < pad + 2 || x > w - pad - 2 || labels.inUse(x, y, pad, 15)) return false;
+      for (let i = 0; i < count; i++) {
+        const b = placedNames[i];
+        if (Math.abs(x - b.x) < pad + b.pad + 4 && Math.abs(y - b.y) < 29) return false;
+      }
+      for (let i = 0; i < used; i++) {
+        const b = heads[i];
+        if (Math.max(0, Math.abs(x - b.x) - pad) ** 2 + Math.max(0, Math.abs(y - b.y) - 16) ** 2 < b.r * b.r) return false;
+      }
+      return true;
+    }
+    function place(c, primary) {
+      if (!c?.tag?.visible || !c.model?.root?.visible) return;
+      const tag = c.tag,
+        el = tag.element;
+      tagPoint.setFromMatrixPosition(tag.matrixWorld).project(camera);
+      const anchorX = (1 + tagPoint.x) * hw,
+        anchorY = (1 - tagPoint.y) * hh;
+      let ax = anchorX,
+        ay = anchorY;
+      if (primary) {
+        // The follow ring stays on the ground. Anchor its matching blue
+        // caption on the camera side of the feet so that other cats walking
+        // behind the subject cannot draw its caption toward their ears.
+        tagPoint.setFromMatrixPosition(c.model.root.matrixWorld);
+        const depth = -viewSpace.copy(tagPoint).applyMatrix4(camera.matrixWorldInverse).z;
+        tagPoint.project(camera);
+        ax = (1 + tagPoint.x) * hw;
+        ay = Math.min(
+          h - 88,
+          (1 - tagPoint.y) * hh + Math.max(17, (0.2 * hh * camera.projectionMatrix.elements[5]) / Math.max(1, depth)) + 14,
+        );
+      }
+      if (Math.abs(tagPoint.z) > 1 || (!primary && (ax < 0 || ay < 0 || ax > w || ay > h))) {
+        tag.visible = false;
+        if (c.zzz) c.zzz.visible = false;
+        return;
+      }
+      const pad = c === owner ? 66 : c === coach || c === teacher ? 55 : primary ? 47 : 42;
+      let x = ax,
+        y = ay,
+        found = false;
+      // Prefer a nearby clear point on the same side as the previous frame.
+      // Never interpolate through an occupied face or a menu.
+      const leash = Math.min(86, w * 0.22);
+      const steady = primary && previous.cat === c && previous.w === w && previous.h === h;
+      const sx = steady ? previous.x : ax,
+        sy = steady ? previous.y : ay;
+      const dist = Math.hypot(ax - sx, ay - sy);
+      if (!steady || dist < 9 || dist > 104) found = free(ax, ay, pad);
+      if (!found && steady && Math.abs(sx - ax) < leash - 12 && dist < 110) {
+        const k = Math.min(1, 8 / Math.max(1, dist));
+        const nx = sx + (ax - sx) * k,
+          ny = sy + (ay - sy) * k;
+        if (free(nx, ny, pad)) {
+          x = nx;
+          y = ny;
+          found = true;
+        } else {
+          let best = Infinity;
+          for (let j = -2; j <= 2; j++)
+            for (let i = -2; i <= 2; i++) {
+              const px = sx + i * 5,
+                py = sy + j * 5;
+              const cost = (px - nx) ** 2 + (py - ny) ** 2;
+              if (cost < best && free(px, py, pad)) {
+                best = cost;
+                x = px;
+                y = py;
+                found = true;
+              }
+            }
+        }
+      }
+      if (!found && !primary) {
+        // Background labels have a limited range so they stay by their cat.
+        for (let i = 1; i < offsets.length; i++) {
+          const a = offsets[i],
+            px = ax + a[0],
+            py = ay + a[1];
+          if (!followed && Math.max(Math.abs(a[0]), Math.abs(a[1])) > 42) break;
+          if (free(px, py, pad)) {
+            x = px;
+            y = py;
+            found = true;
+            break;
+          }
+        }
+      }
+      if (!found && primary) {
+        let best = Infinity;
+        for (let px = pad + 3; px <= w - pad - 2; px += 22)
+          for (let py = 20; py <= h - 20; py += 16) {
+            const d = (py - ay) ** 2 + 1.75 * (px - ax) ** 2 + (steady ? 0.52 * ((px - sx) ** 2 + (py - sy) ** 2) : 0);
+            if (Math.abs(px - ax) > leash || Math.abs(py - ay) > 138) continue;
+            if (d < best && free(px, py, pad)) {
+              best = d;
+              x = px;
+              y = py;
+              found = true;
+            }
+          }
+        // If a crowd fills every spot, still keep the selected name in view.
+        if (!found) {
+          // If a tightly packed crowd leaves no gap at full padding, reduce
+          // only the safety margin. Stay tethered to the tracked animal.
+          for (let py = 20; py <= h - 20; py += 14)
+            for (let px = pad + 4; px <= w - pad - 2; px += 16) {
+              if (Math.abs(px - ax) > leash || labels.inUse(px, py, pad, 15)) continue;
+              let penalty = 0;
+              for (let i = 0; i < used; i++) {
+                const b = heads[i],
+                  dist = Math.hypot(Math.max(0, Math.abs(px - b.x) - pad), Math.max(0, Math.abs(py - b.y) - 14));
+                penalty += Math.max(0, b.r - dist) ** 2 * 64;
+              }
+              const d = (py - ay) ** 2 + 2 * (px - ax) ** 2 + penalty;
+              if (d < best) {
+                best = d;
+                x = px;
+                y = py;
+                found = true;
+              }
+            }
+        }
+      }
+      if (!found && !primary) {
+        tag.visible = false;
+        if (c.zzz) c.zzz.visible = false;
+        return;
+      }
+      if (primary) Object.assign(previous, { cat: c, w, h, x, y });
+      const q = (placedNames[count] ??= {});
+      q.x = x;
+      q.y = y;
+      q.pad = pad;
+      count++;
+      const dx = Math.round(x - anchorX),
+        dy = Math.round(y - anchorY);
+      if (dx || dy) {
+        el.style.marginLeft = dx + 'px';
+        el.style.marginTop = dy + 'px';
+        shifted.add(el);
+      } else if (shifted.delete(el)) {
+        el.style.marginLeft = '';
+        el.style.marginTop = '';
+      }
+    }
+    if (followed) place(followed, true);
+    else previous.cat = null;
+    for (const c of neighbours) if (c !== followed) place(c, false);
+  }
+  // Leave the ascent side of the ruler clear until the jumping cat lands.
+  // The gold tick stays on the ruler, and its text is still in the jump pad.
+  let laneClear = false;
+  function clearFlightLane() {
+    const p = platformById[focusId];
+    // Only the selected jump needs the airspace. Restore the island shortcuts
+    // after landing, or immediately when the player leaves the jump view.
+    const airborne =
+      !!p && (owner.state === 'air' || residents.some((c) => c.platform === p.id && (c.state === 'air' || c.state === 'land')));
+    if (airborne !== laneClear) {
+      labelRenderer.domElement.classList.toggle('flight-clear', airborne);
+      laneClear = airborne;
+    }
+    // Extend the clearance with the projection scale of the ruler itself.
+    // Keep the height badge to the right of the cat as it somersaults.
+    for (const stage of platforms) {
+      const active = stage === p && airborne;
+      stage.markerTag.visible = !p || stage === p;
+      stage.bestTag.visible = (!p || stage === p) && !active;
+      stage.markerTag.position.x = active ? 1.18 : 0.62;
+    }
+    if (airborne && owner.state !== 'air') owner.tag.visible = false;
+  }
+
+  // Keep the original route, action clocks and destinations. Only move the
+  // walking rigs on the deck and paths. The ring, name, picking and camera
+  // all use this same position, including transitions back to a fixed pose.
+  const residents = presentCats();
+  const walkers = [];
+  const visibleAt = (c) => c.pavement?.at || c.pos;
+  const passingRadius = 0.35;
+  function deckDistance(x, z) {
+    let d = 2;
+    for (const [ax, az, bx, bz] of bridgeSegs) {
+      if (x < Math.min(ax, bx) - d || x > Math.max(ax, bx) + d || z < Math.min(az, bz) - d || z > Math.max(az, bz) + d)
+        continue;
+      d = Math.min(d, segDist(x, z, ax, az, bx, bz));
+    }
+    return d;
+  }
+  function makeRoom(c, x, z) {
+    const l = c.pavement,
+      offX = x - c.pos.x,
+      offZ = z - c.pos.z;
+    if (offX * offX + offZ * offZ > 0.72 * 0.72) return false;
+    // Leave space for paws at the water's edge.
+    if (!onBridge(x, z, 0.415) && !walkable(x, z, true)) {
+      const land = islandAt(x, z);
+      if (
+        !land ||
+        fenced(land, x - land.cx, z - land.cz) ||
+        edgeDist(land.local, x - land.cx, z - land.cz) < 0.15 ||
+        blocked(land, x - land.cx, z - land.cz, 0.03)
+      )
+        return false;
+    }
+    l.at.x = x;
+    l.at.z = z;
+    return true;
+  }
+  // Near a fence or a box the normal direction can be blocked. Search both
+  // tangents rather than letting the next step pass through the neighbour.
+  function stepAside(c, dx, dz, amount, pass) {
+    const a = c.pavement.at;
+    if (makeRoom(c, a.x + dx * amount, a.z + dz * amount)) return true;
+    if (pass === 0 || amount < 0.002) return false;
+    for (const sign of [1, -1]) {
+      if (makeRoom(c, a.x + (dx * 0.64 - dz * 0.87 * sign) * amount, a.z + (dz * 0.64 + dx * 0.87 * sign) * amount))
+        return true;
+    }
+    return false;
+  }
+  function walkingRoom(dt) {
+    walkers.length = 0;
+    for (const c of residents) {
+      const l = (c.pavement ??= { at: new THREE.Vector3(), ax: 0, az: 0 });
+      l.at.copy(c.pos);
+      if (c.path?.[c.pi]?.carton) l.at.y += 0.84 * c.hop;
+      const ground = Math.abs(c.pos.y - TOP) < 0.08 && c.model.root.visible && !c.away && !c.spot?.box;
+      if (!ground || (c.state === 'walk' && c.purpose === 'climb')) {
+        l.ax = l.az = 0;
+        continue;
+      }
+      l.walk = c.state === 'walk' && c.moving && c.hop < 0.035 && !c.path?.[c.pi]?.hop;
+      l.x = Math.sin(c.heading);
+      l.z = Math.cos(c.heading);
+      l.r = Math.max(0.96, c.size || 1);
+      if (l.walk) {
+        // Establish two lanes before reaching the first plank. Keep right
+        // through the exits even as the path bends back onto the island.
+        const edge = deckDistance(c.pos.x, c.pos.z);
+        const lane = passingRadius * (1 - THREE.MathUtils.smoothstep(edge, 0.53, 1.55));
+        const f = 1 - Math.exp(-dt * 13);
+        l.ax += (-l.z * lane - l.ax) * f;
+        l.az += (l.x * lane - l.az) * f;
+        if (l.ax * l.ax + l.az * l.az > 0.00001) makeRoom(c, c.pos.x + l.ax, c.pos.z + l.az);
+      } else {
+        l.ax = l.az = 0;
+      }
+      walkers.push(c);
+    }
+    // Two discs per cat model the body and the head separately. A single
+    // centre disc would let two noses meet long before the paws do.
+    for (let pass = 0; pass < 6; pass++) {
+      let moved = false;
+      for (let i = 0; i < walkers.length; i++) {
+        const a = walkers[i],
+          u = a.pavement;
+        for (let j = i + 1; j < walkers.length; j++) {
+          const b = walkers[j],
+            v = b.pavement;
+          if ((!u.walk && !v.walk) || Math.abs(u.at.x - v.at.x) > 1.4 || Math.abs(u.at.z - v.at.z) > 1.4) continue;
+          for (let k = 0; k < 4; k++) {
+            const ha = (k & 1) !== 0,
+              hb = (k & 2) !== 0;
+            const fa = (ha ? 0.245 : -0.055) * u.r,
+              fb = (hb ? 0.245 : -0.055) * v.r;
+            let dx = u.at.x + fa * u.x - v.at.x - fb * v.x,
+              dz = u.at.z + fa * u.z - v.at.z - fb * v.z;
+            const gap = (ha ? 0.29 : 0.237) * u.r + (hb ? 0.29 : 0.237) * v.r + 0.025;
+            const d2 = dx * dx + dz * dz;
+            if (d2 >= gap * gap) continue;
+            const d = Math.sqrt(d2);
+            if (d < 0.001) {
+              dx = -u.z;
+              dz = u.x;
+            } else {
+              dx /= d;
+              dz /= d;
+            }
+            const shift = gap - d;
+            const share = u.walk && v.walk ? 0.5 : 1;
+            const ok = u.walk && stepAside(a, dx, dz, shift * share, pass);
+            const other = ok ? share : 1;
+            const done = v.walk && stepAside(b, -dx, -dz, shift * other, pass);
+            if (!done && ok && share < 1) stepAside(a, dx, dz, shift * share, pass);
+            moved = moved || ok || done;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+    for (const c of walkers) {
+      const l = c.pavement;
+      if (!l.walk) continue;
+      l.ax = l.at.x - c.pos.x;
+      l.az = l.at.z - c.pos.z;
+      c.model.root.position.x = l.at.x;
+      c.model.root.position.z = l.at.z;
+    }
+  }
+
+  // When traffic approaches, look down the lane early instead of waiting
+  // for the other cat to cross the camera's line of sight.
+  let passingUntil = -Infinity,
+    passingTarget = null;
+  function approachView(now) {
+    const c = followed,
+      u = c.pavement;
+    if (!u?.walk || (c === passingTarget && now < passingUntil)) return false;
+    for (const b of walkers) {
+      if (b === c || !b.pavement.walk) continue;
+      const v = b.pavement,
+        dx = v.at.x - u.at.x,
+        dz = v.at.z - u.at.z;
+      if (dx * dx + dz * dz > 2.55 * 2.55 || dx * u.x + dz * u.z < 0.25 || u.x * v.x + u.z * v.z > 0.24) continue;
+      if (Math.abs(dx * u.z - dz * u.x) > 1.2) continue;
+      const radius = camera.position.distanceTo(controls.target);
+      const front = new THREE.Vector3(u.x - 0.13 * u.z, 1.27, u.z + 0.13 * u.x).setLength(radius);
+      const offset = chooseView(c, viewInsets, front);
+      if (camera.position.clone().sub(controls.target).distanceToSquared(offset) > 0.08) {
+        const shift = framedShift(offset, viewInsets);
+        shift.y += eyeLevel(c);
+        const target = u.at.clone().add(shift);
+        startFlight(target.clone().add(offset), target, 380, { offset, shift });
+      }
+      passingTarget = c;
+      passingUntil = now + 1650;
+      return true;
+    }
+    return false;
+  }
+
+  // Tag visibility is built afresh by the normal game loop each frame.
+  // Work in CSS pixels using the renderer's cached size and world matrices.
+  const nameSize = new THREE.Vector2(),
+    nmPoint = new THREE.Vector3();
+  const neighbours = [...residents, owner, coach, teacher];
+  const protectAreas = Array.from({ length: 1 + platforms.length * 2 }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
+  function clearSightLines() {
+    if (!followed && !platformById[focusId]) return;
+    renderer.getSize(nameSize);
+    const hw = nameSize.x * 0.5,
+      hh = nameSize.y * 0.5;
+    let used = 0;
+    if (followed?.model?.head?.isObject3D) {
+      nmPoint.set(0, 0.082, -0.057).applyMatrix4(followed.model.head.matrixWorld);
+      const radius = Math.min(
+        hh * 0.55,
+        Math.max(16, (0.34 * hh * camera.projectionMatrix.elements[5]) / Math.max(0.1, nmPoint.distanceTo(camera.position))),
+      );
+      nmPoint.project(camera);
+      const a = protectAreas[used++];
+      a.x = nmPoint.x * hw;
+      a.y = -nmPoint.y * hh;
+      a.w = radius;
+      a.h = radius;
+    }
+    if (platformById[focusId])
+      for (const p of platforms) {
+        for (const tag of [p.markerTag, p.bestTag]) {
+          if (!tag.parent.visible || !tag.visible) continue;
+          nmPoint.setFromMatrixPosition(tag.matrixWorld).project(camera);
+          if (Math.abs(nmPoint.z) > 1) continue;
+          const a = protectAreas[used++];
+          a.w = tag === p.markerTag ? 26 : 41;
+          a.h = 14;
+          a.x = nmPoint.x * hw + (1 - 2 * tag.center.x) * a.w;
+          a.y = -nmPoint.y * hh;
+        }
+      }
+    if (!used) return;
+    for (const c of neighbours) {
+      if (c === followed || !c.tag?.visible || !c.model?.root.visible) continue;
+      nmPoint.setFromMatrixPosition(c.tag.matrixWorld).project(camera);
+      const px = nmPoint.x * hw,
+        py = -nmPoint.y * hh;
+      const half = c === owner ? 62 : 48;
+      for (let i = 0; i < used; i++) {
+        const a = protectAreas[i];
+        if (Math.abs(px - a.x) < a.w + half && Math.abs(py - a.y) < a.h + 19) {
+          c.tag.visible = false;
+          if (c.zzz) c.zzz.visible = false;
+          break;
+        }
+      }
+    }
+  }
 
   function clearFollow() {
     if (followed) {
@@ -4566,8 +5185,10 @@ export function createScene(container, { cats: catData, present = null, open = n
   }
 
   function focus(id, insets = {}) {
+    controls.maxPolarAngle=Math.PI*.45;
     clearFollow();
     focusId = id;
+    labelRenderer.domElement.classList.toggle('visiting-high',id==='high');
     platforms.forEach((p) => setUser(p, p.id === id));
     show.user = id === 'stage';
     show.summonTimer = 0;
@@ -4590,7 +5211,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     mode = id;
     const halfV = THREE.MathUtils.degToRad(camera.fov / 2);
     const visibleH = Math.max(0.3, 1 - ((insets.bottom || 0) + (insets.top || 0)) / Math.max(1, container.clientHeight));
-    const visibleW = Math.max(0.3, 1 - (insets.left || 0) / Math.max(1, container.clientWidth));
+    const visibleW = Math.max(0.3, 1 - ((insets.left || 0)+(insets.right || 0)) / Math.max(1, container.clientWidth));
     const halfH = Math.atan(Math.tan(halfV) * camera.aspect * visibleW);
     const halfVv = Math.atan(Math.tan(halfV) * visibleH);
     let target;
@@ -4639,6 +5260,11 @@ export function createScene(container, { cats: catData, present = null, open = n
       offset = new THREE.Vector3(0.2, 0.85, 1).normalize().multiplyScalar(distance);
       target = new THREE.Vector3(island.cx, TOP + (island.kind === 'rank' ? 1.0 : 0.4), island.cz);
     }
+    if(island.kind==='jump' && (insets.right || container.clientWidth<390)) {
+      const room=container.clientWidth-(insets.right||0)-(insets.left||0);
+      const reserve=insets.right?THREE.MathUtils.clamp(312-room,0,86):Math.min(48,(390-room)*.8);
+      insets={...insets,right:(insets.right||0)+reserve};
+    }
     target.add(framedShift(offset, insets));
     startFlight(target.clone().add(offset), target);
   }
@@ -4651,18 +5277,21 @@ export function createScene(container, { cats: catData, present = null, open = n
     platforms.forEach((p) => setUser(p, false));
     show.user = false;
     race.user = false;
+    labelRenderer.domElement.classList.remove('visiting-high');
     focusId = 'follow';
     cat.followed = true;
     cat.tagEl.classList.add('cat-tag--strong');
     followed = cat;
     marker.visible = true;
     mode = 'follow';
-    const offset = cat === owner ? new THREE.Vector3(0, 3.5, 5.4) : new THREE.Vector3(0, 1.96, 3.25);
+    if(cat.state==='inside')leaveHouse(cat);
+    if(cat.state==='rest'&&cat.spot?.box)cat.peekT=Math.max(cat.peekT||0,3);
+    const offset = chooseView(cat,insets);
     const shift = framedShift(offset, insets);
-    shift.y += cat === owner ? 0.56 : 0.35;
-    const target = cat.pos.clone().add(shift);
+    shift.y+=eyeLevel(cat);
+    const target = visibleAt(cat).clone().add(shift);
     startFlight(target.clone().add(offset), target, FLY_MS, { offset, shift });
-    if (reducedMotion) lastFollow = cat.pos.clone();
+    if (reducedMotion) lastFollow = visibleAt(cat).clone();
     return true;
   }
 
@@ -4685,7 +5314,7 @@ export function createScene(container, { cats: catData, present = null, open = n
       return true;
     });
     // 直接點到貓、教練、老師、黑板或講台就算數；黑板、講台不用讓給旁邊的貓
-    if (hit && ['cat', 'coach', 'teacher', 'owner', 'ownerHome', 'shop', 'board', 'podium', 'goMatch', 'goTeacher'].includes(hit.object.userData.pick.type)) {
+    if (hit && ['cat', 'coach', 'teacher', 'owner', 'ownerHome', 'shop', 'board', 'podium', 'goMatch', 'goTeacher','facility'].includes(hit.object.userData.pick.type)) {
       pickHandlers.forEach((cb) => cb(hit.object.userData.pick));
       return;
     }
@@ -4696,7 +5325,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     let nearest = 36;
     for (const cat of cats.concat([coach, teacher], owner.model ? [owner] : [])) {
       if (!cat.model.root.visible || camera.position.distanceTo(cat.pos) > 26) continue;
-      screenPoint.set(cat.pos.x, cat.pos.y + cat.hop + 0.25 * cat.size, cat.pos.z).project(camera);
+      screenPoint.set(visibleAt(cat).x, cat.pos.y + cat.hop + 0.25 * cat.size, visibleAt(cat).z).project(camera);
       if (screenPoint.z > 1) continue;
       const d = Math.hypot(((screenPoint.x + 1) / 2) * rect.width - px, ((1 - screenPoint.y) / 2) * rect.height - py);
       if (d < nearest) {
@@ -4738,6 +5367,8 @@ export function createScene(container, { cats: catData, present = null, open = n
     applyPose(teacher, dt, t);
     updateOwner(dt, t);
     stepShop(dt, t);
+    walkingRoom(dt);
+    if(islandTutor)animateBear(islandTutor,t,reducedMotion);
     // 整隻躲起來的貓，紙箱偶爾會晃一晃
     boxSpots.forEach((spot) => {
       const cat = spot.occupant !== null ? cats[spot.occupant] : null;
@@ -4749,28 +5380,32 @@ export function createScene(container, { cats: catData, present = null, open = n
       const k = Math.min(1, (now - flight.start) / flight.duration);
       const e = easeOutQuart(k);
       if (flight.follow && followed) {
-        flight.toTarget = followed.pos.clone().add(flight.follow.shift);
+        flight.toTarget = visibleAt(followed).clone().add(flight.follow.shift);
         flight.toPosition = flight.toTarget.clone().add(flight.follow.offset);
       }
       camera.position.lerpVectors(flight.fromPosition, flight.toPosition, e);
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
       if (k >= 1) {
         flight = null;
-        lastFollow = followed ? followed.pos.clone() : null;
+        lastFollow = followed ? visibleAt(followed).clone() : null;
       }
     } else if (followed && lastFollow) {
-      const dx = followed.pos.x - lastFollow.x;
-      const dy = followed.pos.y - lastFollow.y;
-      const dz = followed.pos.z - lastFollow.z;
+      const dx = visibleAt(followed).x - lastFollow.x;
+      const dy = visibleAt(followed).y - lastFollow.y;
+      const dz = visibleAt(followed).z - lastFollow.z;
       camera.position.x += dx;
       camera.position.y += dy;
       camera.position.z += dz;
       controls.target.x += dx;
       controls.target.y += dy;
       controls.target.z += dz;
-      lastFollow.copy(followed.pos);
+      lastFollow.copy(visibleAt(followed));
     }
-    if (followed) marker.position.set(followed.pos.x, followed.pos.y + 0.02, followed.pos.z);
+    if(followed&&!flight&&!approachView(now))guardView(now);
+    if(followed){
+      marker.visible=!(followed.state==="walk"&&(followed.purpose==="climb"||followed.purpose==="exit"||followed.path?.[followed.pi]?.hop))&&!followed.spot?.box && !followed.path?.[followed.pi]?.carton && !nearParcel(visibleAt(followed),.74);
+    }
+    if (followed) marker.position.set(visibleAt(followed).x, visibleAt(followed).y + 0.02, visibleAt(followed).z);
     // 名牌：鏡頭近才出現；正在跳臺上的貓、被跟著的貓一定顯示
     const focusPlatform = platformById[focusId];
     for (const cat of cats) {
@@ -4791,17 +5426,18 @@ export function createScene(container, { cats: catData, present = null, open = n
     }
     kois.forEach((koi) => stepKoi(koi, dt, t));
     if (!reducedMotion) {
-      clouds.forEach((cloud) => {
-        cloud.position.x += cloud.userData.speed * dt;
-        if (cloud.position.x > 50) cloud.position.x = -50;
-      });
       stepSeaFish(dt);
     }
     controls.update();
     weather.step(dt);
     landscape(t);
+    models?.draw(t);
+    clearFlightLane();
     renderer.render(scene, camera);
-    labels.place(camera, camera.position.distanceTo(controls.target));
+    labels.place(camera, camera.position.distanceTo(controls.target), !!platformById[focusId]);
+    tickScores(t);
+    clearSightLines();
+    placeNames();
     labelRenderer.render(scene, camera);
   }
 
@@ -5096,23 +5732,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     stripeY: mat(0xf2c230),
     stripeK: mat(0x594054),
   };
-  function makeCone() {
-    const cone = new THREE.Group();
-    put(cone, makeMesh(softBox(0.28, 0.04, 0.28), siteMats.cone), 0, 0.02, 0);
-    put(cone, makeMesh(new THREE.CylinderGeometry(0.019, 0.115, 0.36, 10), siteMats.cone), 0, 0.23, 0);
-    put(cone, makeMesh(new THREE.CylinderGeometry(0.068, 0.082, 0.07, 10), siteMats.white, false), 0, 0.22, 0);
-    put(cone, makeMesh(new THREE.SphereGeometry(0.028, 8, 5), siteMats.white), 0, 0.403, 0);
-    return cone;
-  }
-  // 黃黑斜紋的路障
-  function makeBarrier() {
-    const barrier = new THREE.Group();
-    [-0.36, 0.36].forEach((x) => put(barrier, makeMesh(softBox(0.06, 0.5, 0.06), siteMats.post), x, 0.25, 0));
-    for (let i = 0; i < 6; i++) {
-      put(barrier, makeMesh(softBox(0.14, 0.16, 0.05), i % 2 ? siteMats.stripeK : siteMats.stripeY, false), -0.35 + i * 0.14, 0.4, 0);
-    }
-    return barrier;
-  }
+  const makeCone=PS.cone,makeBarrier=PS.blockade;
   function makeSite(island) {
     const site = new THREE.Group();
     site.position.set(island.cx, 0, island.cz);
@@ -5237,6 +5857,9 @@ export function createScene(container, { cats: catData, present = null, open = n
     const cat = cats[index];
     if (!cat || !cat.away) return;
     cat.away = false;
+    // 這次開島之後才領養的貓，也要加入避讓和名牌排版。
+    residents.push(cat);
+    neighbours.push(cat);
     cat.model.root.visible = true;
     const node = adopt.arriveNode ?? pickOne(openIslands()[0].ringNodes);
     cat.node = node;
@@ -5253,6 +5876,7 @@ export function createScene(container, { cats: catData, present = null, open = n
     cancelAnimationFrame(frame);
     weather.dispose();
     labels.dispose();
+    results.remove();
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     renderer.domElement.removeEventListener('pointerup', onPointerUp);
     controls.dispose();

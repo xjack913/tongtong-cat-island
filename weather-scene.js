@@ -1,3 +1,4 @@
+import {hills,celestial,atmosphere} from './hills.js';
 import * as THREE from 'three';
 import { mulberry32 } from './logic.js';
 
@@ -10,53 +11,6 @@ const PALETTES = {
 const OVERCAST = { sky: 0x9db5c9, water: 0x688fa7, far: 0x8395a7, near: 0x647d88, light: 0xd8e6f4 };
 
 // 兩圈小山包圍群島。用頂點色畫出水氣、樹林和受光面，不用環景貼圖。
-function ridge(radius, height, seed) {
-  const random = mulberry32(seed);
-  const points = [],
-    colors = [],
-    faces = [];
-  const count = 22;
-  for (let i = 0; i < count; i++) {
-    const angle = ((i + random() * 0.36) * 2 * Math.PI) / count;
-    const x = Math.cos(angle),
-      z = Math.sin(angle);
-    const h = height * (0.36 + 0.64 * random());
-    const w = radius * (0.104 + random() * 0.101);
-    const depth = w * 0.58,
-      range = radius + random() * 7;
-    const base = points.length / 3;
-    // Round the summit and stretch out the foot of each hill.
-    for (let j = 0; j <= 6; j++) {
-      const t = j / 6,
-        k = Math.cos(t * Math.PI * 0.5);
-      for (let a = 0; a <= 16; a++) {
-        const f = (Math.PI * a) / 8;
-        const r = range + Math.sin(f) * depth * k;
-        const u = Math.cos(f) * w * k * (1 - 0.39 * t);
-        points.push(x * r - z * u, h * Math.sin(t * Math.PI * 0.5) - 0.52, z * r + x * u);
-        const l = 0.89 + 0.18 * Math.cos(f) * k + 0.2 * t;
-        colors.push(l * (0.86 + 0.36 * t), l * (0.94 + 0.18 * t), l * (1.1 - 0.21 * t));
-        if (j === 6 || a === 16) continue;
-        const p = base + j * 17 + a;
-        faces.push(p, p + 17, p + 1, p + 1, p + 17, p + 18);
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(faces);
-  return new THREE.Mesh(
-    geometry,
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide,
-      fog: false,
-      transparent: true,
-    }),
-  );
-}
-
 function sunTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
@@ -74,23 +28,11 @@ function sunTexture() {
 }
 
 export function createWeatherScene({ scene, camera, water, sun, ambient, fill, clouds, controls, reducedMotion }) {
-  const far = ridge(85, 11, 762);
-  const near = ridge(58, 6, 247);
+  const far=hills(true),near=hills(false),snow=new THREE.Color(0xffffff);let elapsed=0;
   const sky = new THREE.Color(PALETTES.day.sky);
   scene.background = sky;
   const texture = sunTexture();
-  const disk = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: texture,
-      color: 0xffdf92,
-      fog: false,
-      depthTest: true,
-      depthWrite: false,
-      transparent: true,
-      toneMapped: false,
-    }),
-  );
-  // 遠景先畫，避免近處的透明招牌或雲層在山頭留下矩形缺口。
+  const disk=celestial();atmosphere(scene,sky,camera);
   disk.renderOrder = -50;
   far.renderOrder = -40;
   near.renderOrder = -30;
@@ -181,15 +123,17 @@ export function createWeatherScene({ scene, camera, water, sun, ambient, fill, c
     skyLights.material.opacity = horizon;
     skyLights.position.copy(camera.position);
     // Keep the clouds above distant hills, out of the overhead map.
-    for (const cloud of clouds) {
-      cloud.visible = far.visible;
-      cloud.material.fog = false;
-      cloud.material.opacity = 0.86 * horizon;
-    }
+    elapsed+=reducedMotion?0:dt;
+    clouds.forEach((cloud,i)=>{
+     const angle=i*2*Math.PI/clouds.length+(i===2?.135:i===3?-.03:0)+.093*Math.sin(i*13.1)+elapsed*(.004+.001*(i%4));
+     const rad=72+7*Math.cos(i*11),h=7.8+6.7*Math.sin(i*3.9)*.78+2.8;
+     cloud.position.set(rad*Math.sin(angle),h+.25*Math.sin(elapsed*.44+i),-rad*Math.cos(angle));
+     cloud.rotation.y=-angle;cloud.visible=far.visible;cloud.material.opacity=horizon;
+    });
     scene.fog.color.copy(sky).lerp(target.water, 0.2);
     water.material.color.lerp(target.water, t);
-    far.material.color.lerp(target.far, t);
-    near.material.color.lerp(target.near, t);
+    far.material.color.lerp(mist.copy(target.sky).lerp(snow,isNight?.065:.29),t);
+    near.material.color.lerp(mist.copy(target.sky).lerp(snow,isNight?.038:.155),t);
     sun.color.lerp(target.light, t);
     sun.intensity = THREE.MathUtils.lerp(sun.intensity, target.sun, t);
     const sunArc = isNight ? 0.85 : sunPosition;
@@ -203,16 +147,16 @@ export function createWeatherScene({ scene, camera, water, sun, ambient, fill, c
     disk.visible = horizon > 0 && (sunVisible || moonVisible);
     disk.material.opacity = horizon;
     if (disk.visible) {
-      const x = isNight ? 0.39 : (sunPosition - 0.5) * 1.1;
-      const y = isNight ? 0.55 : 0.32 + Math.sin(sunPosition * Math.PI) * 0.34;
+      const x=.46+(.5-sunPosition)*.06;
+      const y=.689;
       camera.getWorldPosition(disk.position);
       cameraDirection
         .copy(discPosition.set(x, y, 0.5).unproject(camera))
         .sub(disk.position)
         .normalize();
       disk.position.addScaledVector(cameraDirection, 180);
-      disk.scale.setScalar(isNight ? 12 : 19);
-      disk.material.color.setHex(isNight ? 0xdee7ff : 0xffdf92);
+      disk.scale.setScalar(Math.min(1,camera.aspect*1.38)*(isNight ? 18 : 21));
+      disk.userData.set(isNight,camera,elapsed);
     }
     rain.visible = rainVisible;
     if (!rainVisible) return;
@@ -241,6 +185,7 @@ export function createWeatherScene({ scene, camera, water, sun, ambient, fill, c
         if (object.isMesh || object.isLineSegments || object.isPoints) object.geometry.dispose();
         object.material.dispose();
       }
+      disk.userData.disposeExtras();
       texture.dispose();
     },
   };

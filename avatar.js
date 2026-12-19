@@ -1,6 +1,6 @@
 // 島主的樣子：大人、小孩、男生、女生（貓的樣子在 scene.js，直接用貓的模型）。
 // 模型的臉朝 +z、腳踩在 y = 0。每個姿勢是四肢的角度：往前抬是負的、往後是正的。
-export { buildHuman } from './dolls.js';
+export { buildHuman } from './figurines.js';
 
 const LEG_LENGTH = 0.3;
 

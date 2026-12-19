@@ -32,3 +32,39 @@ test('全部島民使用既有花色，領養與聊天的每種花色都有獨�
   const images = await Promise.all(keys.map(portrait));
   assert.equal(new Set(images).size, keys.length);
 });
+
+test('每隻島民依原存檔編號對應自己的模型服裝與縮圖', async () => {
+  const { default: designs } = await import('../patterns.js');
+  const cats = makeCats();
+  assert.equal(designs.length, cats.length + 3);
+  const appearances = new Set();
+  for (const cat of cats) {
+    const { id, name, key, variant, charmName, ...look } = designs[cat.index];
+    assert.deepEqual([id, name, key], [cat.index, cat.name, cat.coatKey]);
+    appearances.add(JSON.stringify(look));
+  }
+  assert.equal(appearances.size, cats.length);
+  assert.deepEqual(designs.slice(cats.length).map(p => p.name), ['教練', '貓貓老師', '島主']);
+  const images = await Promise.all(cats.map(cat => portrait(cat.index)));
+  assert.equal(new Set(images).size, cats.length);
+});
+
+test('壓縮模型和遠景索引相符，網頁不必載入原始模型', async () => {
+  const { default: lod } = await import('../lod.js');
+  for (const name of ['Apricot', 'Tung']) {
+    const file = await readFile(new URL('../' + name + '-webp.glb', import.meta.url));
+    assert.equal(file.toString('ascii', 0, 4), 'glTF');
+    assert.equal(file.readUInt32LE(4), 2);
+    assert.equal(file.readUInt32LE(8), file.length);
+    const doc = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+    assert.ok(doc.extensionsUsed.includes('EXT_meshopt_compression'));
+    assert.ok(doc.images.every(image => image.mimeType === 'image/webp' && image.bufferView != null));
+    if (name !== 'Apricot') continue;
+    assert.equal(doc.meshes.length, lod.length);
+    for (const [index, mesh] of doc.meshes.entries()) {
+      const [full, reduced, encoded] = lod[index];
+      assert.equal(doc.accessors[mesh.primitives[0].indices].count, full);
+      assert.ok(reduced > 0 && reduced <= full && encoded.length > 0);
+    }
+  }
+});

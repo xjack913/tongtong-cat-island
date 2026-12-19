@@ -18,7 +18,7 @@ import {
   POWER_MAX, POWER_COST, SHOP_ITEMS, HOMEWORK_REWARD, coins, power, earnCoins, usePower, buyItem, jumpTop, noteJumpTop, jumpGrade, jumpReward, raceReward, sleepGain,
 } from './profile.js';
 import { composeNews, sanitizeNews, recordNews, recordJumpNews, recordRaceNews, chatGreeting, chatPet, chatDoing, chatBest, chatDiary, chatBusy } from './talk.js';
-import { createScene } from './scene.js?v=clay-2';
+import { createScene } from './scene.js';
 import { WIN_COINS, addMove, catMove, readMatch } from './go-match.js';
 import { createBoardIsland } from './board-island.js';
 import { initWeatherControls } from './weather-controls.js';
@@ -485,6 +485,7 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   const scene = createScene($('scene'), {
+    models,
     cats,
     present: owned(),
     open: Object.keys(UNLOCK).filter(opened),
@@ -576,7 +577,7 @@ function start(hotData = {}, ownsStore = false) {
     if (islandRecord) {
       newsLog = recordNews(newsLog, dayKey(), recordJumpNews(name, level.name, info.cm));
       save();
-      showToast('全島新紀錄！', `${name}在${level.name}跳了 ${info.cm} 公分`);
+      if(focus!=='overview' && (!info.tong || info.platform!==focus))showToast('全島新紀錄！', `${name}在${level.name}跳了 ${info.cm} 公分`);
       if (!info.tong && info.platform === focus) sound.play('record');
     }
     if (info.tong) {
@@ -630,7 +631,7 @@ function start(hotData = {}, ownsStore = false) {
     const pop = el('span', `wallet-pop${minus ? ' wallet-pop--minus' : ''}`, text);
     pop.setAttribute('aria-hidden', 'true');
     wallet.querySelectorAll('.wallet-pop').forEach((old) => old.remove());
-    wallet.append(pop);
+    if ($('dock').hidden) wallet.append(pop);
     setTimeout(() => pop.remove(), 1900);
     wallet.classList.remove('is-bump');
     void wallet.offsetWidth;
@@ -1493,7 +1494,25 @@ function start(hotData = {}, ownsStore = false) {
   function insets() {
     const stage = $('app').getBoundingClientRect();
     const hud = document.querySelector('.hud').getBoundingClientRect();
-    const result = { bottom: Math.max(0, stage.bottom - bottom.getBoundingClientRect().top), top: Math.max(70, hud.bottom - stage.top), left: 0 };
+    const result = {
+      bottom: Math.max(0, stage.bottom - bottom.getBoundingClientRect().top),
+      top: Math.max(70, hud.bottom - stage.top),
+      left: 0,
+    };
+    const jump = $('dock');
+    // Include the expanded result and badge in the initial framing.
+    if (!jump.hidden && stage.height >= stage.width && stage.height <= 680 && stage.width <= 430)
+      result.bottom = Math.max(result.bottom, 237);
+    if (!jump.hidden && getComputedStyle(jump).position === 'fixed') {
+      result.left =
+        Math.max(
+          hud.right - stage.left,
+          ...Array.from(document.querySelectorAll('.hud button'), (b) => b.getBoundingClientRect().right - stage.left),
+        ) + 6;
+      result.right = stage.right - jump.getBoundingClientRect().left + 6;
+      result.top = 10;
+      result.bottom += 6;
+    }
     const card = [...document.querySelectorAll('.card')].find((c) => !c.hidden);
     if (card) {
       const rect = card.getBoundingClientRect();
@@ -1505,6 +1524,7 @@ function start(hotData = {}, ownsStore = false) {
 
   // quiet：從島上的東西點過來的（例如點黑板），不用再跳學習數學島的提示
   // auto：程式自己帶過來的（重新打開網站回到島主之家），不算玩家按的，不送 GA
+
   function goIsland(id, quiet = false, auto = false) {
     closeCards();
     focus = id;
@@ -1515,7 +1535,7 @@ function start(hotData = {}, ownsStore = false) {
       ownerJumping = false;
       ownerOnStage = false;
       syncOwnerButtons();
-      $('dock').hidden = true;
+      setJumpDock(false);
       $('stage-dock').hidden = true;
       $('race-dock').hidden = true;
       openLocked(id);
@@ -1534,12 +1554,12 @@ function start(hotData = {}, ownsStore = false) {
     scene.ownerGoIsland(atHome ? 'park1' : id);
     const level = LEVELS[id];
     const dock = $('dock');
-    dock.hidden = !level;
+    setJumpDock(!!level);
     $('stage-dock').hidden = id !== 'stage';
     $('race-dock').hidden = id !== 'track';
     if (level) {
       dock.className = `dock dock--${id}`;
-      $('dock-level').textContent = `${starsText(id)} ${level.name}　一次 ⚡${costOf(id)}`;
+      $('dock-level').textContent = `${starsText(id)} ${level.name}  ⚡${costOf(id)}`;
       $('dock-hint').textContent = LEVEL_HINT[id];
       $('dock-result').textContent = '';
       renderDockBest();
@@ -2025,7 +2045,7 @@ function start(hotData = {}, ownsStore = false) {
 
   function followCoach() {
     focus = 'coach';
-    $('dock').hidden = true;
+    setJumpDock(false);
     $('stage-dock').hidden = true;
     $('race-dock').hidden = true;
     measureBottom();
@@ -2464,14 +2484,14 @@ function start(hotData = {}, ownsStore = false) {
 
   // 用同一套 3D 模型的縮圖，選貓、看資料與聊天時才認得出花色。
   function setCatPortrait(face, cat) {
-    if (face.dataset.coat === cat.coatKey) return;
-    face.dataset.coat = cat.coatKey;
+    if (face.dataset.catIndex === String(cat.index)) return;
+    face.dataset.catIndex = String(cat.index);
     face.style.background = cat.coat.body;
     const img = new Image();
     img.alt = '';
     img.onerror = () => { if (img.parentNode === face) face.innerHTML = PAW; };
     face.replaceChildren(img);
-    img.src = 'portraits/' + cat.coatKey + '.webp';
+    img.src = `portraits/${cat.index}.webp`;
   }
 
   function adoptItem(index, button) {
@@ -2890,6 +2910,18 @@ function start(hotData = {}, ownsStore = false) {
   });
 
   // ---------- 破紀錄橫幅 ----------
+  function setJumpDock(active) {
+    const dock = $('dock'),
+      notice = $('toast');
+    dock.hidden = !active;
+    $('app').classList.toggle('jumping', active);
+    if (active) {
+      notice.hidden = true;
+    }
+    if (active) dock.querySelector('.dock__side').appendChild(notice);
+    else if (dock.contains(notice)) $('bottom').before(notice);
+  }
+
   function showToast(title, text) {
     const toast = $('toast');
     $('toast-title').textContent = title;
@@ -3131,7 +3163,7 @@ function start(hotData = {}, ownsStore = false) {
     ownerJumping = false;
     ownerOnStage = false;
     syncOwnerButtons();
-    $('dock').hidden = true;
+    setJumpDock(false);
     $('stage-dock').hidden = true;
     $('race-dock').hidden = true;
     measureBottom();
@@ -3264,7 +3296,7 @@ function start(hotData = {}, ownsStore = false) {
     } else {
       focus = 'follow';
       followingCoach = false;
-      $('dock').hidden = true;
+      setJumpDock(false);
       $('stage-dock').hidden = true;
       $('race-dock').hidden = true;
       measureBottom();
@@ -3399,7 +3431,9 @@ function start(hotData = {}, ownsStore = false) {
   // 3D 場景裡點到的東西
   scene.onPick((pick) => {
     sound.unlock();
-    if (pick.type === 'island') {
+    if (pick.type === 'facility') {
+      goIsland(pick.id);
+    } else if (pick.type === 'island') {
       // 已經在這座島上（或正跟著島主逛）：點地上就是島主走過去；在家看島就跟原本一樣飛過去看
       if (pick.point && profile.avatar && !atHome && (focus === pick.id || focus === 'owner')) scene.ownerWalkTo(pick.point, pick.id);
       else goIsland(pick.id);
@@ -3464,6 +3498,7 @@ function start(hotData = {}, ownsStore = false) {
   window.addEventListener('resize', () => {
     scene.resize();
     measureBottom();
+    if(LEVELS[focus]&&!$('dock').hidden)scene.focus(focus,insets());
   });
   document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
 
@@ -3533,6 +3568,25 @@ function boot(hotData) {
   });
 }
 
-const hot = window.claude?.hot;
-if (hot?.ready) hot.ready(boot);
-else boot(hot?.data ?? {});
+// 美術檔載入失敗時仍可使用原本的貓咪和小屋，存檔與同步照常啟動。
+let models;
+async function prepareIsland() {
+  let timer;
+  try {
+    models = await Promise.race([
+      import('./village.js').then(({ loadModels }) => loadModels()),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('模型下載逾時')), 15000);
+      }),
+    ]);
+  } catch (error) {
+    console.warn('使用備用模型', error);
+  } finally {
+    clearTimeout(timer);
+    $('gather').remove();
+  }
+  const hot = window.claude?.hot;
+  if (hot?.ready) hot.ready(boot);
+  else boot(hot?.data ?? {});
+}
+prepareIsland();

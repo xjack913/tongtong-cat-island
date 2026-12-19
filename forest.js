@@ -1,75 +1,10 @@
+import {newTree,newLawn,gardenBeds} from './garden.js';
+import {coast,tide} from './tide.js';
 import * as T from 'three';
 
 import { Parts, vec, pi, tau, contact, bloom, canvasMap } from './art-mesh.js';
 import { mulberry32 } from './logic.js';
-let crown, distant;
-export function tung(scale) {
-  const tree = new T.Group();
-  tree.userData.tungTree = true;
-  tree.scale.setScalar(scale * 1.12);
-  if (!crown) {
-    const silhouette = new Parts();
-    silhouette.cyl(0x875436, 0, 0.31, 0, 0.052, 0.102, 0.62, 6);
-    for (let i = 0; i < 5; i++) {
-      const a = (tau * i) / 5;
-      silhouette.ball(
-        i % 2 ? 0x70972e : 0x8cab38,
-        0.224 * Math.cos(a),
-        0.747 + (i % 2) * 0.102,
-        0.224 * Math.sin(a),
-        0.304,
-        0.243,
-        0.28,
-        6,
-      );
-    }
-    silhouette.ball(0x90b63f, 0, 0.982, 0, 0.313, 0.226, 0.308, 7);
-    for (let i = 0; i < 8; i++) {
-      const a = (tau * i) / 8,
-        r = i % 2 ? 0.433 : 0.236;
-      silhouette.ball(0xfff7d6, r * Math.cos(a), i % 2 ? 0.936 : 1.113, r * Math.sin(a), 0.079, 0.058, 0.077, 5);
-    }
-    distant = silhouette.geo();
-    const r = mulberry32(882),
-      b = new Parts();
-    b.cyl(0x774423, 0, 0.31, 0, 0.055, 0.104, 0.62, 8);
-    for (let k = 0; k < 5; k++) {
-      const a = (k * tau) / 5,
-        x = 0.254 * Math.cos(a),
-        z = 0.254 * Math.sin(a),
-        y = 0.74 + 0.14 * r();
-      b.branch(0x83502c, [0, 0.28, 0], [x, y, z], 0.052, 0.018);
-      b.ball(k % 2 ? 0x5d842d : 0x6f9234, x, y, z, 0.269, 0.235, 0.246, 7);
-    }
-    b.ball(0x80a832, 0, 0.945, 0, 0.33, 0.262, 0.33, 8);
-    for (let k = 0; k < 59; k++) {
-      const a = tau * k * 0.618,
-        y = r() * 0.99,
-        radius = 0.475 * Math.sqrt(1 - y * y);
-      const x = radius * Math.cos(a),
-        z = radius * Math.sin(a);
-      b.ball([0x7eaa34, 0x4d8425, 0x9dbb36, 0x647e27, 0xacc73d][k % 5], x, 0.72 + 0.45 * y, z, 0.075, 0.124, 0.055, 5, [
-        0.3,
-        a,
-        a + 0.2,
-      ]);
-    }
-    for (let k = 0; k < 12; k++) {
-      const a = tau * k * 0.618,
-        y = 0.29 + (k % 3) * 0.31,
-        radius = 0.535 * Math.sqrt(1 - y * y);
-      const x = radius * Math.cos(a),
-        z = radius * Math.sin(a);
-      bloom(b, x, 0.78 + y * 0.48, z, 0.093 + r() * 0.03, -1.13);
-    }
-    crown = b.geo();
-  }
-  const mesh = new T.Mesh(crown, foliage);
-  mesh.castShadow = mesh.receiveShadow = true;
-  tree.add(mesh);
-  contact(tree, 0, 0.013, 0, 1.12, 1.12);
-  return tree;
-}
+export const tung=newTree;
 const foliage = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
 // 圍繞原稿的多邊形做淺灘，不挪動可走範圍、點選區和橋頭。
 const foam = new T.MeshBasicMaterial({
@@ -77,60 +12,9 @@ const foam = new T.MeshBasicMaterial({
   transparent: true,
   depthWrite: false,
   side: T.DoubleSide,
-  opacity: 0.66,
+  opacity:.94,forceSinglePass:true,
 });
-function dressShore(island, garden) {
-  const line = [],
-    colors = [],
-    indices = [],
-    random = mulberry32(island.index + 560);
-  const { local, group } = island;
-  const palette = [0xcff6dc, 0xeaffeb, 0x79e2d4, 0x77d9df].map((x) => new T.Color(x));
-  for (let i = 0; i < local.length; i++) {
-    const p = local[i],
-      q = local[(i + 1) % local.length],
-      n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 5);
-    for (let j = 0; j < n; j++) {
-      const x = p.x + ((q.x - p.x) * j) / n,
-        z = p.z + ((q.z - p.z) * j) / n;
-      const wiggle = 0.015 * Math.cos(x * 6 + z * 4) + random() * 0.01;
-      const edge = 0.105 + wiggle,
-        outer = edge + 0.016 + random() * 0.017;
-      for (const [k, spread] of [0.048, edge, outer, outer + 0.06 + random() * 0.019].entries()) {
-        line.push(x * (1 + spread), 0.018 + island.index * 0.001, z * (1 + spread));
-        colors.push(...palette[k].toArray(), [0.95, 0.97, 0.67, 0][k]);
-      }
-    }
-    // Polished stones and leafy tufts, below the level of walking paws.
-    for (let j = 0; j < 3; j++) {
-      const t = 0.045 + random() * 0.9;
-      const x = p.x + (q.x - p.x) * t,
-        z = p.z + (q.z - p.z) * t;
-      const scale = 1.05 + random() * 0.047;
-      const size = 0.075 + random() * 0.106;
-      garden.ball([0xc39a70, 0xf1c999, 0xe2b381][j], x * scale, 0.29, z * scale, size, 0.66 * size, size * 0.87, 6);
-      if (j === 1) {
-        for (let a = -1; a <= 1; a++)
-          garden.ball(a === 0 ? 0x729541 : 0xa8b648, x * scale + a * 0.058, 0.4, z * scale, 0.046, 0.121, 0.042, 5, [
-            a * 0.13,
-            0,
-            -a * 0.54,
-          ]);
-      }
-    }
-  }
-  for (let i = 0; i < line.length / 3; i += 4) {
-    const j = (i + 4) % (line.length / 3);
-    for (let k = 0; k < 3; k++) indices.push(i + k, j + k, i + k + 1, j + k, j + k + 1, i + k + 1);
-  }
-  const band = new T.BufferGeometry();
-  band.setAttribute('position', new T.Float32BufferAttribute(line, 3));
-  band.setAttribute('color', new T.Float32BufferAttribute(colors, 4));
-  band.setIndex(indices);
-  const fringe = new T.Mesh(band, foam);
-  group.add(fringe);
-  island.terrain.add(fringe);
-}
+function dressShore(i,b){coast(i,b,foam)}
 function surface(seed, grass) {
   const r = mulberry32(seed);
   return canvasMap(512, (c, n) => {
@@ -165,7 +49,7 @@ function surface(seed, grass) {
     }
   });
 }
-const grass = surface(138, true),
+const grass=newLawn(138),
   paving = surface(35, false);
 export function finishGround(island, oldPath) {
   island.grass.color.setHex(0xffffff);
@@ -200,23 +84,8 @@ export function finishGround(island, oldPath) {
       )
         continue;
       if (Math.abs(z) < 1.1 && x > 2.4) continue;
-      for (let k = 0; k < 3; k++)
-        b.ball(k === 1 ? 0x539332 : 0x8dac35, x + r() * 0.12, 0.837, z, 0.027, 0.068 + r() * 0.042, 0.026, 5, [
-          0,
-          0.6,
-          k - 0.9,
-        ]);
-      if (i % 2 === 0) bloom(b, x, 0.86, z, 0.056, -1.2);
+      if (i%3===0) (island.verge??=[]).push([x,z,true]);
     }
-  }
-  for (const [x, z] of island.flowers || []) {
-    for (let k = 0; k < 3; k++) bloom(b, x + r() * 0.46 - 0.23, 0.884, z + r() * 0.46 - 0.23, 0.049 + r() * 0.046, -pi * 0.44);
-    for (let k = 0; k < 7; k++)
-      b.ball(k % 2 ? 0x80a638 : 0x538127, x + r() * 0.58 - 0.29, 0.866, z + r() * 0.54 - 0.27, 0.03, 0.104, 0.028, 5, [
-        0,
-        r() * pi,
-        r() - 0.5,
-      ]);
   }
   if (b.list.length) {
     const garden = new T.Group();
@@ -310,40 +179,13 @@ export function finishPlanks(planks) {
 export function forestLight({ scene, sun, ambient, water, renderer, controls, camera, islands, reducedMotion }) {
   const daylight = new T.Color(0xfff6ec),
     sandLight = new T.Color(0xffe3b5);
-  const glitter = canvasMap(512, (c, n) => {
-    c.fillStyle = '#69d7de';
-    c.fillRect(0, 0, n, n);
-    const r = mulberry32(134);
-    for (let i = 0; i < 2500; i++) {
-      const x = r() * 512,
-        y = r() * 512;
-      c.fillStyle = i % 15 === 0 ? '#f4ffebbd' : i % 3 === 0 ? '#d3fef84a' : '#0087aa30';
-      c.beginPath();
-      c.ellipse(x, y, 3 + r() * 23, 0.6 + r() * 2.1, r() * 0.1 - 0.05, 0, tau);
-      c.fill();
-    }
-  });
-  glitter.repeat.set(62, 62);
-  water.material.map = glitter;
-  water.material.roughness = 0.48;
-  // Let the water texture continue to the foot of the hills. Buildings still fade sooner.
-  water.material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <fog_fragment>',
-      `
-      #ifdef USE_FOG
-        float mist = smoothstep(fogNear, max(86.0, fogFar), vFogDepth);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, mist);
-      #endif
-    `,
-    );
-  };
+  const animateWater=tide(water,reducedMotion);const beds=gardenBeds(scene,islands);
   renderer.toneMapping = T.NoToneMapping;
   sun.shadow.mapSize.set(1536, 1536);
   sun.shadow.normalBias = 0.012;
   sun.shadow.bias = -0.00024;
   ambient.color.set(0xfff4f4);
-  const petals = new T.InstancedMesh(new T.SphereGeometry(1, 5, 4), new T.MeshLambertMaterial({ color: 0xfffaf2 }), 38);
+  const petals = new T.InstancedMesh(new T.SphereGeometry(1, 8, 5), new T.MeshLambertMaterial({ color: 0xffecdf, emissive:0x533e38 }), 38);
   petals.frustumCulled = false;
   scene.add(petals);
   const obj = new T.Object3D();
@@ -352,6 +194,7 @@ export function forestLight({ scene, sun, ambient, water, renderer, controls, ca
   const trees = islands.flatMap((i) => i.group.children.filter((m) => m.userData.tungTree));
   const smallGardens = islands.filter((i) => i.garden);
   return (t) => {
+    animateWater(t);beds(camera);
     const distance = camera.position.distanceTo(controls.target);
     const near = distance < 32;
     ray.origin.copy(camera.position);
@@ -362,13 +205,13 @@ export function forestLight({ scene, sun, ambient, water, renderer, controls, ca
       center.y += 0.81 * tree.scale.y;
       const range = center.distanceTo(camera.position);
       const [mesh, shade] = tree.children;
-      mesh.geometry = range > 13 ? distant : crown;
+      mesh.geometry=range>14?mesh.userData.lo:mesh.userData.hi;
       mesh.castShadow = range < 19;
-      mesh.visible = range > distance || range > 5.5 || ray.distanceToPoint(center) > 1.24;
+      mesh.visible=range>distance-.7||range>5.5||ray.distanceToPoint(center)>.78;
       shade.visible = range < 19 && mesh.visible;
     }
     for (const island of smallGardens)
-      island.garden.children[0].visible = camera.position.distanceTo(island.group.position) < 15;
+      island.garden.children[0].visible = camera.position.distanceTo(island.group.position) < 21;
 
     scene.fog.near = near
       ? Math.max(9, camera.position.distanceTo(controls.target) + 0.5)
@@ -394,8 +237,8 @@ export function forestLight({ scene, sun, ambient, water, renderer, controls, ca
       petals.visible = false;
       return;
     }
-    glitter.offset.x = t * 0.018;
-    petals.visible = near && sunStrength > 0.48;
+
+    petals.visible=near&&sunStrength>.48&&trees.some(o=>center.copy(o.parent.position).add(o.position).distanceToSquared(controls.target)<26);
     if (!petals.visible) return;
     for (let i = 0; i < petals.count; i++) {
       const phase = t * 0.58 + i * 47.9,

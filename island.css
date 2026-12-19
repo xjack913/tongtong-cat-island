@@ -1,0 +1,1116 @@
+/* Leave the scores and every touch target their own space on portrait tablets. */
+@media (min-width: 700px) and (max-width: 1019px) {
+  .mini-board {
+    width: clamp(200px, 28vw, 242px);
+    padding-inline: 11px;
+  }
+  .mini-board__more {
+    display: none;
+  }
+  .hud .toolbar {
+    gap: 6px;
+  }
+  .toolbar .sticker {
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 2px;
+    width: clamp(68px, 9.5vw, 82px);
+    min-height: 56px;
+    font-size: 15px;
+    border-radius: 19px;
+  }
+  .toolbar #profile-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hud .stamp {
+    width: 42px;
+    height: 42px;
+  }
+  .hud .plate__name {
+    font-size: 22px;
+  }
+  .hud .wallet {
+    gap: 8px;
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 699px) {
+  .toolbar .sticker {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .hud .toolbar {
+    margin-top: 5px;
+  }
+}
+/* At the widest zoom on a phone, keep the full scores in the top panel
+   and reveal the ruler numbers again when entering a jump island. */
+@media (max-width: 389px) {
+  .map-view .ruler-tag {
+    display: none !important;
+  }
+}
+@media (max-width: 374px) {
+  .hud .wallet {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .hud .wallet__item {
+    gap: 3px;
+  }
+  .hud .wallet__item b {
+    font-size: 16px;
+  }
+  .hud .wallet__item small {
+    font-size: 12px;
+  }
+  .hud .wallet .coin {
+    width: 17px;
+    height: 17px;
+  }
+  .mini-board {
+    width: 132px;
+    padding-inline: 7px;
+  }
+}
+
+/* The jump controls already show all three stars and the complete island name. */
+@media (max-width: 389px) and (max-height: 710px) {
+  #app:has(#dock:not([hidden])) .visiting-high:not(.map-view) .high-nameplate {
+    visibility: hidden;
+  }
+}
+/* One permanent column per platform. The number and the record title enter
+   together without moving the surrounding controls or intercepting a tap. */
+#bottom .jump-results {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(406px, calc(100% - 16px));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  pointer-events: none;
+  align-items: end;
+  z-index: 1;
+}
+.jump-results * {
+  pointer-events: none !important;
+}
+.jump-slot {
+  min-width: 0;
+  grid-row: 1;
+}
+.jump-results .peak-tag {
+  box-sizing: border-box;
+  padding: 3px 2px 4px;
+  gap: 1px 3px;
+  border-radius: 17px;
+  border: 2px solid var(--ribbon);
+  align-items: baseline;
+  justify-content: center;
+  flex-direction: row;
+  flex-wrap: wrap;
+  box-shadow:
+    0 3px 0 var(--ribbon),
+    0 4px 9px #38205024;
+  animation: jump-rise 2.6s var(--ease) both;
+}
+.jump-results .peak-tag--record,
+.jump-results .peak-tag--island {
+  border-color: #eaab22;
+  box-shadow:
+    0 3px 0 #d18b00,
+    0 4px 9px #38205026;
+}
+.jump-results .jump-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 3px;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+.jump-results .jump-caption i {
+  font: normal 13px/1 sans-serif;
+  letter-spacing: -1px;
+  color: var(--ribbon);
+}
+.jump-results .jump-caption em {
+  background: none;
+  color: var(--ink-deep);
+  font-size: 14px;
+  padding: 1px 0;
+  margin: 0;
+}
+.jump-results .peak-tag:is(.peak-tag--record, .peak-tag--island) em {
+  color: #ad344e;
+}
+.jump-results .peak-tag b {
+  font-size: 27px;
+}
+.jump-results .peak-tag span {
+  font-size: 14px;
+}
+@media (max-width: 405px) {
+  #bottom .jump-results {
+    gap: 5px;
+  }
+  .jump-results .jump-caption i {
+    font-size: 11px;
+    letter-spacing: -1px;
+  }
+  .jump-results .peak-tag--island .jump-caption i {
+    font-size: 10px;
+    letter-spacing: -1.5px;
+  }
+  .jump-results .peak-tag--island .jump-caption em {
+    font-size: 13px;
+  }
+  .jump-results .jump-caption {
+    gap: 1px;
+  }
+  .jump-results .peak-tag b {
+    font-size: 23px;
+  }
+}
+@keyframes jump-rise {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(5px);
+  }
+  12%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jump-results .peak-tag {
+    animation: none;
+  }
+}
+
+/* The player has a full result and coin message in the controls. Keep the
+   award there, and let the wallet pulse without a second copy of the reward. */
+#app:has(#dock:not([hidden])) .wallet-pop {
+  display: none;
+}
+#dock .toast {
+  position: static;
+  align-self: stretch;
+  transform: none;
+  max-width: 100%;
+  width: 100%;
+  animation: none;
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: 14px;
+  border-width: 2px;
+  box-shadow: 0 2px 0 #c99000;
+}
+#dock .toast__title {
+  font-size: 16px;
+  line-height: 1.25;
+}
+#dock .toast__text {
+  font-size: 14px;
+  line-height: 1.25;
+}
+#dock .dock__result:not(:empty) {
+  font-weight: 600;
+  animation: result-pop 0.28s var(--ease) both;
+}
+@keyframes result-pop {
+  from {
+    opacity: 0.25;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dock .dock__result:not(:empty) {
+    animation: none;
+  }
+}
+@media (max-width: 1400px) {
+  #app > .toast {
+    top: 174px;
+  }
+}
+@media (max-width: 699px) {
+  #dock .dock__result {
+    font-size: 16px;
+    min-height: 0;
+    line-height: 1.28;
+  }
+  #dock .dock__side {
+    gap: 5px;
+  }
+  #dock .dock__level {
+    font-size: 14px;
+    padding: 2px 5px;
+  }
+  #dock .dock__who {
+    font-size: 18px;
+  }
+  #dock .dock__best {
+    line-height: 1.15;
+  }
+}
+@media (max-width: 699px) and (max-height: 700px) {
+  #dock {
+    gap: 6px 8px;
+    padding: 9px 10px;
+  }
+  #dock .dock__info {
+    gap: 4px;
+  }
+  #dock .jump {
+    width: 87px;
+    height: 87px;
+  }
+  #dock .jump__face svg {
+    width: 28px;
+    height: 28px;
+  }
+  #dock .jump__label {
+    font-size: 16px;
+  }
+  #dock .dock__who {
+    font-size: 16px;
+  }
+  #dock .dock__next {
+    font-size: 14px;
+  }
+  #dock .dock__result {
+    font-size: 15px;
+  }
+  #dock .toast {
+    padding: 2px 3px;
+  }
+  #dock .toast__title,
+  #dock .toast__text {
+    display: inline;
+    font-size: 14px;
+  }
+  #dock .toast__title {
+    margin-right: 5px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #bottom .jump-results {
+    left: var(--gutter-l);
+    transform: none;
+    width: min(316px, calc(100% - 32px));
+    bottom: calc(100% + 12px);
+  }
+  #bottom .jump-caption i {
+    font-size: 10px;
+    letter-spacing: -1.5px;
+  }
+  #bottom .jump-caption em {
+    font-size: 13px;
+  }
+  #bottom .jump-caption {
+    gap: 1px;
+  }
+  #bottom .peak-tag b {
+    font-size: 21px;
+  }
+  #dock {
+    padding: 7px 10px;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+  }
+  #dock .dock__side {
+    grid-column: auto;
+    flex-direction: column;
+    gap: 2px;
+    flex-wrap: nowrap;
+  }
+  #dock .dock__who {
+    font-size: 17px;
+  }
+  #dock .dock__level,
+  #dock .dock__best,
+  #dock .dock__next,
+  #dock .dock__result,
+  #dock .toast__title,
+  #dock .toast__text {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  #dock .dock__result {
+    min-height: 0;
+  }
+  #dock .dock__hint {
+    display: none;
+  }
+  #dock .dock__best b {
+    font-size: 15px;
+  }
+  #dock .jump {
+    height: 96px;
+    width: 96px;
+  }
+  #dock .toast {
+    padding: 2px 4px;
+  }
+  #dock .toast__title,
+  #dock .toast__text {
+    display: inline;
+  }
+  #dock .toast__title {
+    margin-right: 6px;
+  }
+  #bottom:has(#dock:not([hidden])) .jump-results {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(100% + 7px);
+    display: flex;
+    justify-content: center;
+  }
+  #bottom:has(#dock:not([hidden])) .jump-slot {
+    width: 105px;
+  }
+  #bottom:has(#dock:not([hidden])) .jump-slot:not(:has(.floating-score:not([hidden]))) {
+    display: none;
+  }
+  #app > .toast {
+    top: calc(100% - 135px);
+    left: auto;
+    right: 12px;
+    transform: none;
+    animation: none;
+    padding: 4px 6px;
+    width: calc(100% - 358px);
+    max-width: 322px;
+  }
+  #app > .toast .toast__title,
+  #app > .toast .toast__text {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 699px) {
+  #app > .toast {
+    padding: 5px 10px;
+  }
+  #app > .toast .toast__title {
+    font-size: 16px;
+  }
+  #app > .toast .toast__text {
+    font-size: 14px;
+  }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  #app:has(#dock:not([hidden])) .mini-row:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+/* Keep the small landscape map clear in the centre. */
+@media (orientation: landscape) and (min-width: 660px) and (min-height: 375px) and (max-height: 530px) {
+  #bottom:has(#dock[hidden]) .jump-results {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(3, 40px);
+    gap: 5px;
+    width: 124px;
+    bottom: calc(100% + 9px);
+  }
+  #bottom:has(#dock[hidden]) .jump-slot {
+    grid-column: 1 !important;
+    grid-row: auto;
+  }
+  #bottom:has(#dock[hidden]) .jump-slot[data-level='high'] {
+    order: -2;
+  }
+  #bottom:has(#dock[hidden]) .jump-slot[data-level='mid'] {
+    order: -1;
+  }
+  #bottom:has(#dock[hidden]) .peak-tag {
+    padding: 0 3px;
+    row-gap: 0;
+    border-radius: 14px;
+  }
+  #bottom:has(#dock[hidden]) .peak-tag .jump-caption em {
+    padding: 0;
+  }
+  #bottom:has(#dock[hidden]) .peak-tag b {
+    font-size: 18px;
+  }
+  #bottom:has(#dock[hidden]) .peak-tag span {
+    font-size: 13px;
+    line-height: 1;
+  }
+  #bottom:has(#dock[hidden]) .peak-tag {
+    animation-name: jump-fade;
+  }
+}
+@keyframes jump-fade {
+  from,
+  to {
+    opacity: 0;
+  }
+  12%,
+  82% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bottom .jump-slot .peak-tag {
+    animation: none !important;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 899px) and (max-height: 530px) {
+  .map-view .island-pill {
+    padding: 3px 5px;
+    font-size: 13px;
+  }
+  #app:has(#dock:not([hidden])) .toolbar .tool__label {
+    display: none;
+  }
+  #app:has(#dock:not([hidden])) .toolbar .sticker {
+    width: 46px;
+    min-height: 44px;
+  }
+}
+
+/* Compact landscape: keep the joystick below a single row of tools. */
+@media (orientation: landscape) and (max-height: 415px) {
+  #app .hud {
+    top: 7px;
+    gap: 7px;
+  }
+  #app .hud__top {
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 7px;
+  }
+  #app .toolbar {
+    margin-top: 0;
+    gap: 5px;
+  }
+  #app .toolbar .sticker {
+    width: 44px;
+    min-width: 44px;
+    padding: 2px;
+    min-height: 44px;
+    height: 44px;
+  }
+  #app .toolbar .tool__label {
+    display: none;
+  }
+  #app .hud .plate {
+    padding: 3px 7px;
+    gap: 5px;
+  }
+  #app .hud .stamp {
+    width: 31px;
+    height: 31px;
+  }
+  #app .hud .plate__name {
+    font-size: 17px;
+  }
+  #app .hud .plate__sub {
+    font-size: 12px;
+  }
+  #app .hud .wallet {
+    min-height: 37px;
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  #app .wallet__item {
+    gap: 3px;
+  }
+  #app .wallet__item b {
+    font-size: 17px;
+  }
+  #app .wallet__item small {
+    font-size: 13px;
+  }
+  #app .mini-board {
+    top: 7px;
+  }
+  #app #stick {
+    width: clamp(72px, 100dvh - 208px, 120px);
+    height: clamp(72px, 100dvh - 208px, 120px);
+  }
+  #app #stick-knob {
+    width: 42%;
+    height: 42%;
+    margin: -21% 0 0 -21%;
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  #app #stick {
+    width: clamp(66px, 100vh - 208px, 108px);
+    height: clamp(66px, 100vh - 208px, 108px);
+  }
+  #app .map-view .ruler-tag {
+    display: none !important;
+  }
+}
+/* A right-hand jump pad leaves a central viewport between it and the HUD. */
+@media (orientation: landscape) and (max-height: 530px) {
+  #app.jumping .mini-board {
+    display: none;
+  }
+  #app.jumping .hud {
+    top: 8px;
+    gap: 8px;
+    width: 146px;
+  }
+  #app.jumping .hud__top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+  }
+  #app.jumping .hud .stamp {
+    width: 30px;
+    height: 30px;
+  }
+  #app.jumping .hud .plate {
+    padding: 3px 7px;
+    gap: 5px;
+  }
+  #app.jumping .hud .plate__name {
+    font-size: 17px;
+  }
+  #app.jumping .hud .plate__sub {
+    font-size: 12px;
+  }
+  #app.jumping .toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    gap: 7px 5px;
+    margin: 0;
+  }
+  #app.jumping .toolbar .sticker,
+  #app.jumping:has(#dock:not([hidden])) .toolbar .sticker {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  #app.jumping .toolbar .tool__label {
+    display: none;
+  }
+  #app.jumping .wallet {
+    min-height: 36px;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  #app.jumping .wallet__item {
+    gap: 3px;
+  }
+  #app.jumping .wallet__item b {
+    font-size: 16px;
+  }
+  #app.jumping .wallet__item small {
+    font-size: 12px;
+  }
+  #app.jumping .wallet .coin {
+    width: 17px;
+    height: 17px;
+  }
+  #app.jumping #dock {
+    position: fixed;
+    right: var(--gutter-r);
+    top: max(7px, env(safe-area-inset-top));
+    bottom: calc(var(--bottom-h) + 8px);
+    width: clamp(182px, 28vw, 222px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    padding: 7px;
+    gap: 4px 5px;
+    border-radius: 22px;
+  }
+  #dock .dock__info {
+    display: contents;
+  }
+  #dock #dock-level,
+  #dock #dock-who,
+  #dock #dock-next,
+  #dock .dock__side {
+    grid-column: 1/-1;
+    justify-self: stretch;
+    text-align: center;
+  }
+  #dock #dock-level {
+    font-size: 14px;
+    line-height: 1.25;
+    white-space: nowrap;
+    padding: 2px 0;
+    letter-spacing: -0.4px;
+    justify-content: center;
+  }
+  #dock #dock-who {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  #dock #dock-next {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  #dock #dock-next:empty {
+    display: none;
+  }
+  #dock #dock-owner {
+    grid-column: 1;
+    grid-row: 4;
+    align-self: center;
+    justify-self: center;
+    padding: 0 6px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  #dock #jump-btn {
+    grid-column: 2;
+    grid-row: 4;
+    width: clamp(70px, 22vh, 96px);
+    height: clamp(70px, 22vh, 96px);
+    justify-self: center;
+  }
+  #dock #dock-owner[hidden] + #jump-btn {
+    grid-column: 1/-1;
+  }
+  #dock .jump__face {
+    inset: 10px;
+  }
+  #dock .jump__face svg {
+    width: 22px;
+    height: 22px;
+  }
+  #dock .jump__label {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  #dock .dock__side {
+    grid-row: 5;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+  }
+  #dock #dock-result {
+    font-size: 14px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  #dock #dock-result:empty,
+  #dock .dock__side:has(#dock-result:not(:empty)) #dock-best {
+    display: none;
+  }
+  #dock .toast {
+    position: fixed;
+    top: auto;
+    bottom: calc(var(--bottom-h) + 10px);
+    left: var(--gutter-l);
+    width: 146px;
+    padding: 5px;
+    line-height: 1.15;
+  }
+  #dock .toast__text,
+  #dock .toast__title {
+    display: block;
+  }
+  #app.jumping #bottom .jump-results {
+    position: fixed;
+    bottom: calc(var(--bottom-h) + 12px);
+    left: var(--gutter-l);
+    width: 135px;
+    transform: none;
+  }
+  #app.jumping:has(#dock .toast:not([hidden])) #bottom .jump-results {
+    visibility: hidden;
+  }
+  #app.jumping .scene-labels .island-pill {
+    visibility: hidden;
+  }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+  #app.jumping #dock {
+    gap: 2px 3px;
+    padding: 5px;
+  }
+  #dock #dock-next {
+    display: none;
+  }
+  #dock #dock-who {
+    font-size: 15px;
+  }
+  #app.jumping .hud .plate__sub {
+    display: none;
+  }
+  #app.jumping .hud .plate {
+    min-height: 36px;
+  }
+  #app.jumping .hud .toolbar {
+    gap: 6px 4px;
+  }
+  #dock .toast,
+  #app.jumping #bottom .jump-results {
+    bottom: calc(var(--bottom-h) + 7px);
+  }
+  #app.jumping #dock .toast {
+    font-size: 14px;
+    padding: 2px;
+  }
+  #app.jumping #dock .toast__text {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 310px) {
+  #app.jumping .hud__top .plate {
+    display: none;
+  }
+  #app.jumping #jump-btn {
+    height: 63px;
+    width: 63px;
+  }
+  #app.jumping #dock {
+    top: 4px;
+    bottom: calc(var(--bottom-h) + 6px);
+  }
+}
+
+/* Keep temporary instructions clear of the island buttons and name tags. */
+@media (orientation: landscape) and (max-height: 530px) {
+  #app > #toast {
+    top: auto;
+    bottom: calc(var(--bottom-h) + 12px);
+    max-width: calc(100% - 350px);
+  }
+  #app.jumping .toast .toast__title {
+    margin: 0;
+  }
+  #app.jumping .toast .toast__text {
+    line-height: 1.16;
+  }
+  #app.jumping #dock .toast {
+    width: 154px;
+  }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+  #app.jumping .hud {
+    top: 5px;
+    gap: 5px;
+  }
+  #app.jumping .hud__top {
+    gap: 5px;
+  }
+  #app.jumping .hud .plate {
+    padding-block: 0;
+    min-height: 32px;
+  }
+  #app.jumping .hud .wallet {
+    min-height: 33px;
+  }
+  #app.jumping #dock .toast {
+    bottom: calc(var(--bottom-h) + 6px);
+    padding: 2px 3px;
+  }
+  #app.jumping #dock .toast__title {
+    font-size: 14px;
+  }
+}
+@media (min-width: 700px) and (min-height: 531px) {
+  #app > #toast {
+    top: 177px;
+    right: var(--gutter-r);
+    left: auto;
+    transform: none;
+    width: min(27vw, 278px);
+    padding: 8px;
+    animation: none;
+  }
+  #app > #toast .toast__title {
+    font-size: 19px;
+  }
+  #app > #toast .toast__text {
+    font-size: 15px;
+  }
+}
+#app:has(.card:not([hidden])) #toast {
+  visibility: hidden;
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  #app.jumping #dock .toast {
+    line-height: 1.12;
+  }
+  #app.jumping #dock .toast__title {
+    margin: 0;
+    font-size: 14px;
+  }
+  #app.jumping #dock .toast__text {
+    font-size: 13px;
+  }
+}
+/* Reserve the full animation envelope before the first result arrives. */
+#app:not(.jumping) #bottom .jump-results {
+  min-height: 68px;
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  #app:not(.jumping) #bottom .jump-results {
+    min-height: 60px;
+  }
+}
+
+/* Leave both the ascent and the landing visible. The active platform name,
+   height and ranking stay available on the jump panel and ruler. */
+#app .scene-labels.flight-clear .island-pill,
+#app .scene-labels.flight-clear .pile-tag {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Crisp numerals for the ribbon, distinct from the pink jump result. */
+.height-step {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  user-select: none;
+  width: 36px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: #fffbedf5;
+  color: #242e78;
+  font: 700 14px/18px var(--num);
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    0 1px 1px #18266845,
+    inset 0 0 0 1px #353d883b;
+}
+.height-step:before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  width: 6px;
+  top: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #ffb340;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #fffbed;
+}
+.height-step[hidden],
+#app:not(.jumping) .height-step {
+  display: none;
+}
+@media (min-height: 540px) {
+  .height-step {
+    font-size: 15px;
+  }
+}
+
+.height-step--tight {
+  height: 14px;
+  line-height: 14px;
+  font-size: 14px;
+  border-radius: 4px;
+}
+.height-step--tight:before {
+  top: 4px;
+}
+
+/* Quiet guides on the far side of the ruler, below the score and names. */
+.height-step:after {
+  content: '';
+  position: absolute;
+  right: calc(100% + 6px);
+  top: calc(50% - 1px);
+  width: var(--leader);
+  height: 2px;
+  opacity: 0.8;
+  background: repeating-linear-gradient(to left, #fffdee 0 4px, transparent 4px 8px);
+  box-shadow: 0 1px 0 #293d8024;
+}
+.flight-clear .height-step:after {
+  opacity: 0.35;
+  max-width: 46%;
+}
+
+/* At this size a focused jump shows just one result. Give that card
+   its own column rather than reserving a full-width row over the ruler. */
+@media (max-width: 389px) and (min-height: 531px) {
+  #app.jumping #bottom .jump-results {
+    left: 8px;
+    transform: none;
+    width: 98px;
+    display: block;
+  }
+  #app.jumping #bottom .jump-slot:not(:has(.floating-score:not([hidden]))) {
+    display: none;
+  }
+}
+
+/* Keep the landing pad in view on short portrait screens. Put both
+   actions beside the current jumper and use a single message area. */
+@media (orientation: portrait) and (max-height: 680px) and (max-width: 430px) {
+  #app.jumping #dock {
+    width: calc(100% + 14px);
+    grid-template-columns: minmax(0, 1fr) 62px 72px;
+    grid-template-rows: auto auto auto auto;
+    gap: 2px 5px;
+    padding: 6px 7px;
+  }
+  #dock .dock__info {
+    display: contents;
+  }
+  #dock #dock-level,
+  #dock #dock-who,
+  #dock #dock-next {
+    grid-column: 1;
+  }
+  #dock #dock-level {
+    grid-row: 1;
+    font-size: 14px;
+    letter-spacing: -0.4px;
+    white-space: nowrap;
+    justify-self: start;
+    padding: 2px;
+  }
+  #dock #dock-who {
+    grid-row: 2;
+    line-height: 1.15;
+    font-size: 15px;
+  }
+  #dock #dock-next {
+    grid-row: 3;
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  #dock #dock-owner {
+    grid-column: 2;
+    grid-row: 1/4;
+    min-height: 46px;
+    padding: 0 4px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  #dock #jump-btn {
+    grid-column: 3;
+    grid-row: 1/4;
+    width: 72px;
+    height: 72px;
+  }
+  #dock #jump-btn .jump__face svg {
+    width: 22px;
+    height: 22px;
+  }
+  #dock #jump-btn .jump__label {
+    font-size: 14px;
+  }
+  #dock .dock__side {
+    grid-column: 1/-1;
+    grid-row: 4;
+    gap: 3px;
+  }
+  #dock #dock-result {
+    font-size: 14px;
+    line-height: 1.24;
+  }
+  #dock #dock-result:empty,
+  #dock .dock__side:has(#dock-result:not(:empty)) #dock-best {
+    display: none;
+  }
+  #dock .toast {
+    line-height: 1.2;
+    padding: 2px;
+  }
+  #dock .toast__text,
+  #dock .toast__title {
+    font-size: 14px;
+  }
+}
+
+/* The bottom navigation and the level in the jump pad remain available.
+   Keep labels for distant islands off the board in short portrait views. */
+@media (orientation: portrait) and (max-height: 680px) and (max-width: 430px) {
+  #app.jumping .scene-labels:not(.map-view) :is(.island-pill, .pile-tag) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+#gather {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, #fffdf4, #ffe7bc);
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  color: #503851;
+  text-align: center;
+  padding: 18px;
+}
+#gather strong {
+  font-size: clamp(22px, 4vw, 32px);
+}
+#gather img {
+  object-fit: contain;
+  animation: waiting 1s ease-in-out infinite alternate;
+}
+@keyframes waiting {
+  to {
+    transform: translateY(-7px) rotate(5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #gather img {
+    animation: none;
+  }
+}
+
+/* Keep the four actions inside the island owner card even with Zhuyin. */
+#home-actions .sticker {
+  min-width: 0;
+  white-space: normal;
+  padding-inline: 4px;
+}
+#home-actions #home-read {
+  gap: 2px;
+}
+@media (min-width: 700px) {
+  #home-actions {
+    grid-template-columns: 1.18fr 1fr 1fr 1fr;
+  }
+  #home-actions:has(#home-read[hidden]) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 699px) {
+  #home-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  #home-actions #home-go {
+    grid-column: auto;
+  }
+  #home-actions:has(#home-read[hidden]) #home-go {
+    grid-column: 1 / -1;
+  }
+}

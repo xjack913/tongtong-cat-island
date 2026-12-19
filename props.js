@@ -1,3 +1,5 @@
+import {lilies} from './garden.js';
+import {parcel} from './parcel.js';
 import * as T from 'three';
 import { Parts, bloom, pi, tau, clay, timber, enamel, put } from './art-mesh.js';
 
@@ -39,24 +41,7 @@ export function makeBench(w = 0.9) {
     paw(b, 0, 0.362, -0.113, 0.054, paper);
   });
 }
-export function makeBox() {
-  return toy('box', (b) => {
-    const d = 0.23;
-    b.box(0x7d4724, 0, 0.011, 0, 0.46, 0.022, 0.46);
-    for (const s of sides) {
-      b.box(0xe7ad6d, 0, 0.15, s * d, 0.46, 0.3, 0.026, 0.006);
-      b.box(0xc58649, s * d, 0.15, 0, 0.026, 0.3, 0.46, 0.006);
-      b.box(0x99552f, 0, 0.291, s * d, 0.452, 0.008, 0.028);
-      b.box(0xffdc9f, s * d, 0.164, 0, 0.027, 0.27, 0.057);
-    }
-    b.box(0xd08f4c, 0, 0.37, -0.3, 0.46, 0.019, 0.2, 0.005, [-0.9, 0, 0]);
-    b.box(0xd08f4c, 0.3, 0.37, 0, 0.2, 0.019, 0.46, 0.005, [0, 0, -0.9]);
-    b.box(paper, -0.07, 0.16, 0.245, 0.225, 0.141, 0.009, 0.004);
-    paw(b, -0.07, 0.14, 0.252, 0.08, oak);
-    b.box(0xffce8e, 0.133, 0.15, 0.244, 0.061, 0.3, 0.007);
-    for (let i = -4; i <= 4; i++) b.box(0x9f6131, i * 0.047, 0.299, 0.231, 0.012, 0.003, 0.015);
-  });
-}
+export const makeBox=parcel;
 export function makeBowl(fill) {
   const food = fill === 0xb7834b;
   return toy(
@@ -188,18 +173,7 @@ export function makeLamp() {
   put(group, lamp, 0, 1.32, 0);
   return group;
 }
-export function pondFlowers(g, x, y, z, r) {
-  const p = new Parts();
-  for (let k = 0; k < 4; k++) {
-    const a = (0.16 + k * 0.47) * pi,
-      u = x + r * 0.78 * Math.cos(a),
-      v = z + r * 0.78 * Math.sin(a);
-    p.ball(k % 2 ? 0x65a43e : 0x3a984f, u, y, v, 0.124, 0.012, 0.094, 10, [0, a, 0]);
-    bloom(p, u, y + 0.034, v, 0.083, -1.25, k % 2 ? 0xffabbe : paper);
-  }
-  p.finish(g, clay, false);
-}
-// 讓動作和可點區域沿用場景裡的父物件。
+export const pondFlowers=lilies;
 export function shopDetails(stall, awning) {
   const b = new Parts(),
     shade = new Parts();
