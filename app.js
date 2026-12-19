@@ -27,9 +27,12 @@ const LOCAL_HOST = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const PREVIEW_CASE = ['rawcdn.githack.com', 'raw.githack.com'].includes(location.hostname) || LOCAL_HOST
   ? new URLSearchParams(location.search).get('go-preview') : null;
 const PREVIEW_CATS = { '0': 0, '7': 7, '8': 8, '40': 40, win: 8 };
-const PREVIEW = Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
+// Only the isolated static preview build enables the disposable choir fixture.
+const CHOIR_TEST = false;
+const PREVIEW = CHOIR_TEST || Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
+const testCount = CHOIR_TEST ? Number(new URLSearchParams(location.search).get('cats') ?? 100) : null;
 const LEGACY_STORE_KEY = 'tong-cat-island-v1';
-const STORE_KEY = PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
+const STORE_KEY = CHOIR_TEST ? 'choir-sandbox' : PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
 const RING = 2 * Math.PI * 54;
 const NAV = [
   { id: 'park1', label: '島主之家' },
@@ -102,10 +105,18 @@ const SYNC_DELAY = 20000;
 
 // GA4 玩法事件：只有 tong.xjack.tw 會載 GA（ga.js），其他地方沒有 gtag 就什麼都不做
 function track(name, params = {}) {
-  if (typeof window.gtag === 'function') window.gtag('event', name, params);
+  if (!CHOIR_TEST && typeof window.gtag === 'function') window.gtag('event', name, params);
 }
 
 function readStore() {
+  if (CHOIR_TEST) {
+    const n = [0, 34, 35, 50, 100].includes(testCount) ? testCount : 100;
+    return {
+      adoptV: 1, storySeen: true, bridgeSeen: true,
+      introduced: Object.keys(UNLOCK).filter(id => UNLOCK[id] <= n),
+      profile: { asked: true, avatar: 'girl', adopted: Array.from({ length: n }, (_, i) => (i * 37 + 7) % 100) },
+    };
+  }
   try {
     // 新版只讀取舊存檔來搬家。舊分頁繼續存舊版時，不會蓋掉新版的棋局和錢包。
     const current = localStorage.getItem(STORE_KEY);
@@ -133,6 +144,7 @@ function readStore() {
 }
 
 function writeStore(data) {
+  if (CHOIR_TEST) return true;
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
     return true;
@@ -156,8 +168,9 @@ function createSound(enabled) {
   let ctx = null;
   let on = enabled;
   let charge = null;
-  function audio() {
-    if (!on) return null;
+  let solo = false;
+  function audio(force = false) {
+    if (!on && !force) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -167,7 +180,7 @@ function createSound(enabled) {
         return null;
       }
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
     return ctx;
   }
   function tone(type, from, to, duration, gain = 0.18, delay = 0) {
@@ -286,11 +299,12 @@ function createSound(enabled) {
       on = value;
       if (!on) this.stopCharge();
     },
-    unlock() {
-      audio();
+    solo(active) { solo = active; },
+    unlock(force = false) {
+      return audio(force);
     },
     play(name) {
-      if (on && effects[name]) effects[name]();
+      if (!solo && on && effects[name]) effects[name]();
     },
     startCharge() {
       const c = audio();
@@ -515,7 +529,7 @@ function start(hotData = {}, ownsStore = false) {
         const results = order
           .map((cat, k) => ({ cat, place: k + 1, tenths: Math.round((times[k] || 0) * 10) }))
           .filter((r) => r.cat !== ownerIndex && r.cat >= 0 && r.cat < cats.length && r.tenths > 0);
-        if (results.length) raceBoard = addRaceResult(raceBoard, results);
+        if (!CHOIR_TEST && results.length) raceBoard = addRaceResult(raceBoard, results);
         save();
         refreshBoards();
         const place = order.indexOf(ownerIndex);
@@ -552,6 +566,7 @@ function start(hotData = {}, ownsStore = false) {
 
   // ---------- 一跳到最高點：記成績、更新排行榜、破紀錄就慶祝 ----------
   function onJump(info) {
+    if (CHOIR_TEST) return;
     const judge = judgeJump(records, info);
     // 小魚金幣看的「破紀錄」：比這座跳臺以前最高的那一次還高（貓自己跳的也算進紀錄）
     const grade = jumpGrade(jumpTop(profile, 'cat', info.level), info.cm, info.perfect);
@@ -905,7 +920,7 @@ function start(hotData = {}, ownsStore = false) {
   // 名字會出現在哪裡都由這裡換：工具列、招牌下面、改作業的標題、排行榜的說明
   function applyName() {
     $('profile-label').textContent = profile.name || '島主卡';
-    $('plate-sub').textContent = PREVIEW ? '圍棋測試・' + PREVIEW_CATS[PREVIEW_CASE] + ' 隻貓'
+    $('plate-sub').textContent = CHOIR_TEST ? '合唱試玩・' + owned().length + ' 隻貓' : PREVIEW ? '圍棋測試・' + PREVIEW_CATS[PREVIEW_CASE] + ' 隻貓'
       : profile.name ? `島主：${profile.name}` : '領養貓貓，一起玩的島';
     scene.setOwnerName(who());
     scene.setOwnerLook(profile.avatar);
@@ -1389,6 +1404,7 @@ function start(hotData = {}, ownsStore = false) {
   window.addEventListener('pagehide', () => syncNow({ keepalive: true }));
 
   function refreshBoards() {
+    if (CHOIR_TEST) return;
     const top = leaderboard(records, 'all', 10);
     const best = {};
     LEVEL_KEYS.forEach((key) => {
@@ -1540,7 +1556,57 @@ function start(hotData = {}, ownsStore = false) {
   // quiet：從島上的東西點過來的（例如點黑板），不用再跳學習數學島的提示
   // auto：程式自己帶過來的（重新打開網站回到島主之家），不算玩家按的，不送 GA
 
+  let birthday = null;
+  function leaveBirthday() {
+    birthday?.abort();
+  }
+  $('birthday').onclick = async () => {
+    if (birthday || focus !== 'stage' || !opened('stage')) return;
+    closeCards();
+    const pending = new AbortController();
+    birthday = pending;
+    const finish = () => pending.abort();
+    const loading = el('button', 'sticker', '貓貓準備中… 點我取消');
+    loading.id = 'cancel-birthday';
+    loading.onclick = finish;
+    document.body.append(loading);
+    $('app').inert = true;
+    const style = el('link');
+    style.rel = 'stylesheet';
+    style.href = new URL('./choir/show.css', location.href);
+    const styled = new Promise((ok, fail) => {
+      style.onload = ok;
+      style.onerror = fail;
+      document.head.append(style);
+    });
+    pending.signal.addEventListener('abort', () => {
+      loading.remove();
+      style.remove();
+      birthday = null;
+      sound.solo(false);
+      $('app').inert = false;
+      $('app').classList.remove('concert');
+      $('birthday').focus({ preventScroll: true });
+    }, { once: true });
+    try {
+      const [{ openChoir }] = await Promise.all([import('./choir/show.js'), styled]);
+      if (pending.signal.aborted) return;
+      if (focus !== 'stage' || !opened('stage') || $('stage-dock').hidden) return finish();
+      loading.remove();
+      sound.solo(true);
+      $('app').classList.add('concert');
+      openChoir({ scene, sound, cats, owned, avatar: () => profile.avatar || 'girl',
+        signal: pending.signal, finish, toggle: () => $('sound-toggle').click() });
+    } catch (error) {
+      if (!pending.signal.aborted) {
+        finish();
+        showToast('貓貓還在準備', '請再點一次生日快樂歌');
+      }
+    }
+  };
   function goIsland(id, quiet = false, auto = false) {
+    if (CHOIR_TEST && id === 'rank') return;
+    leaveBirthday();
     closeCards();
     focus = id;
     if (!auto) track('island_view', { island: id });
@@ -1704,6 +1770,7 @@ function start(hotData = {}, ownsStore = false) {
 
   function tick() {
     requestAnimationFrame(tick);
+    if (birthday) return;
     if (!$('stage-dock').hidden) tickStage();
     if (!$('race-dock').hidden) tickRace();
     if ($('dock').hidden || !LEVELS[focus]) return;
@@ -3002,6 +3069,7 @@ function start(hotData = {}, ownsStore = false) {
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    if (birthday) return leaveBirthday();
     if ($('report-card').hidden) closeCards();
     else closeReport();
   });
@@ -3491,6 +3559,7 @@ function start(hotData = {}, ownsStore = false) {
 
   // 打開的卡片每秒更新一次（貓會走來走去）
   setInterval(() => {
+    if (birthday) return;
     if (openIslandId) renderIsland();
     if (openCatIndex !== null) {
       const info = scene.catInfo(openCatIndex);
@@ -3536,7 +3605,13 @@ function start(hotData = {}, ownsStore = false) {
   // 第一次來先看故事，看完問名字和樣子；再來就直接回到島主之家，先聽最近的新鮮事
   // 關掉網頁的時候貓已經帶回來了，打開就先搬上島
   checkArrival();
-  if (!storySeen) {
+  if (CHOIR_TEST) {
+    const picker = $('choir-count');
+    picker.hidden = false;
+    picker.value = owned().length;
+    picker.onchange = () => location.search = '?cats=' + picker.value;
+    goIsland('stage', true, true);
+  } else if (!storySeen) {
     openStory();
   } else if (!bridgeSeen) {
     // 玩過舊版的島主：先講貓貓們去夏令營了，再去領養
@@ -3551,7 +3626,7 @@ function start(hotData = {}, ownsStore = false) {
     if (opened('go') && !introduced.includes('go')) introduceIslands(0);
   }
   tallied();
-  initWeatherControls({ $, scene, closeCards, preview: PREVIEW, storeKey: STORE_KEY + ':weather-city' });
+  if (!CHOIR_TEST) initWeatherControls({ $, scene, closeCards, preview: PREVIEW, storeKey: STORE_KEY + ':weather-city' });
   // 有暗號就先對一次雲端；有名字還沒有暗號（連不上或舊版取的名字）就補開一張
   if (profile.cloud.code) syncNow({ force: true });
   else if (profile.name) linkCloud();
@@ -3559,7 +3634,7 @@ function start(hotData = {}, ownsStore = false) {
 
 // 一個存檔只有一個遊戲分頁寫入。第二個分頁等待，取得鎖後才讀取當下的存檔。
 function boot(hotData) {
-  if (!navigator.locks) {
+  if (CHOIR_TEST || !navigator.locks) {
     start(hotData);
     return;
   }

@@ -5345,9 +5345,15 @@ export function createScene(container, { models, cats: catData, present = null, 
   renderer.domElement.addEventListener('pointerup', onPointerUp);
 
   // ---------- 主迴圈 ----------
+  let concert = null;
   let frame = 0;
   function render(now) {
     frame = requestAnimationFrame(render);
+    if (concert) {
+      clock.oldTime = performance.now();
+      concert.frame();
+      return;
+    }
     const dt = Math.min(0.05, clock.getDelta());
     const t = clock.elapsedTime;
     platforms.forEach((p) => stepPlatform(p, dt));
@@ -5912,6 +5918,17 @@ export function createScene(container, { models, cats: catData, present = null, 
     islandCats,
     meow,
     updateBoard,
+    concert(factory) {
+      if (!models || concert) throw new Error('請重新整理，讓貓貓穿好新衣服');
+      const active = factory({ renderer, models, poses: POSES, reducedMotion });
+      concert = active;
+      return () => {
+        if (concert !== active) return;
+        concert = null;
+        active.dispose();
+        resize();
+      };
+    },
     stageView,
     stageTrick,
     stageClap,

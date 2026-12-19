@@ -856,13 +856,13 @@
 {
   "imports": {
     "./logic.js": "./logic.js?v=home-0",
-    "./scene.js": "./scene.js?v=toys-13",
+    "./scene.js": "./scene.js?v=choir-1",
     "./map-labels.js": "./map-labels.js?v=toys-13",
     "./avatar.js": "./avatar.js?v=toys-13",
     "./weather-scene.js": "./weather-scene.js?v=toys-13",
     "./forest.js": "./forest.js?v=toys-13",
     "./props.js": "./props.js?v=toys-13",
-    "./village.js": "./village.js?v=toys-13",
+    "./village.js": "./village.js?v=choir-1",
     "./coats.js": "./coats.js?v=toys-13",
     "./patterns.js": "./patterns.js?v=toys-13",
     "./lod.js": "./lod.js?v=toys-13",
@@ -880,12 +880,24 @@
 }
 </script>
 <link rel="stylesheet" href="island.css?v=toys-13">
+<style>
+  #cancel-birthday {position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9999; box-shadow:0 0 0 100vmax #52254870; min-width:245px;}
+  #birthday, #choir-count { font: bold 17px var(--round); border-radius: 24px; border: 3px solid white; padding: 10px 14px; background: #d73962; color: white; box-shadow: 0 4px #992048; min-height: 46px; margin-bottom: 5px; }
+  #choir-count { position:absolute; z-index:20; right:var(--gutter-r); top: 36%; color:#652f49; background:#fff2bf; font-size:16px; padding:6px; }
+  .concert > :not(.scene), .concert .scene-labels { visibility:hidden!important; }
+  .concert .scene-labels * { visibility:hidden!important; }
+  @media(max-height:490px) { #stage-dock .dock__next, #stage-dock .dock__who { display:none; } }
+</style>
 </head>
 <body>
 <div id="gather" role="status"><img width="96" height="96" src="portraits/cat.webp" alt=""><strong>貓咪們正在集合…</strong></div>
 <div class="app" id="app">
   <div class="scene" id="scene" role="img" aria-label="桐桐貓貓島 3D 地圖：中間是貓貓之家，左上是高階跳臺、上面中間是表演區、右上是中階跳臺和多多紙箱區、右邊是低階跳臺和日記區，最左上角是有黑板的學習數學島，下面有魚池公園和合體公園，左下是排行榜島，下面中間是島主之家，最下面是有七條跑道的跑步田徑場島，它的左邊是有條紋遮陽棚攤子的貓貓商店，島和島之間用木板橋連起來，島上全都是貓，還有一隻綁頭帶、兩腳走路的貓貓教練，和一隻戴眼鏡的貓貓老師；貓貓商店有一位小女孩店員。"></div>
 
+  <select id="choir-count" aria-label="試玩貓咪數量" hidden>
+    <option value="0">0 隻</option><option value="34">34 隻</option>
+    <option value="35">35 隻</option><option value="50">50 隻</option><option value="100">100 隻</option>
+  </select>
   <header class="hud">
     <div class="hud__top">
     <div class="plate">
@@ -979,7 +991,7 @@
     </section>
     <section class="dock dock--stage" id="stage-dock" hidden aria-label="表演區按鈕">
       <div class="dock__info">
-        <p class="dock__level">★ 表演區</p>
+        <button type="button" id="birthday">🎂 一起唱生日快樂歌</button>
         <p class="dock__who" id="stage-who" aria-live="polite"></p>
         <button class="sticker dock-owner" id="stage-owner" type="button" hidden>我也要上臺</button>
         <p class="dock__next" id="stage-next"></p>
@@ -1678,6 +1690,6 @@
   <template id="badge-paw"><svg class="badge__icon" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></template>
 </div>
 
-<script type="module" src="app.js?v=toys-13"></script>
+<script type="module" src="app.js?v=choir-1"></script>
 </body>
 </html>

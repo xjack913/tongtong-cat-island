@@ -1,0 +1,164 @@
+#choir {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  font-family: var(--round);
+  color: #692f3f;
+  touch-action: manipulation;
+}
+#choir .actions {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: var(--gutter-l);
+  right: var(--gutter-r);
+  display: flex;
+  justify-content: space-between;
+  z-index: 3;
+}
+#choir button,
+#lyrics {
+  padding: 9px 18px;
+  border-radius: 32px;
+  background: #fff2cf;
+  color: #782842;
+  font-size: clamp(16px, 2vw, 21px);
+  box-shadow:
+    0 5px #983250,
+    0 7px 14px #72263b40;
+  border: 3px solid white;
+  font-weight: bold;
+  min-height: 46px;
+}
+#choir button:active {
+  translate: 0 3px;
+  box-shadow: 0 2px #983250;
+}
+#choir-panel {
+  box-shadow:
+    0 0 0 100vmax #49203785,
+    0 10px #ffb79c;
+  width: min(390px, 84vw);
+  text-align: center;
+  border-radius: 40px;
+  background: #fff7e5;
+  padding: 0 8px 30px;
+  border: 5px solid white;
+}
+#choir-panel img {
+  margin-top: -38px;
+  filter: drop-shadow(0 4px white);
+}
+#choir-title {
+  margin: 0 0 16px;
+  font-size: clamp(22px, 4vw, 31px);
+  font-weight: bold;
+}
+#languages,
+#photo-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+#languages button,
+#choir #choir-again,
+#choir #download {
+  color: white;
+  background: #ce345e;
+  font-size: 21px;
+}
+#languages #en,
+#choir #repeat {
+  color: white;
+  background: #128078;
+  box-shadow: 0 5px #08534e;
+}
+#choir #cake {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: auto;
+  aspect-ratio: 1.25;
+  border: 3px dashed #fff7c5;
+  box-shadow: 0 0 24px #ffdc74;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  animation: beckon 1s ease infinite alternate;
+}
+@keyframes beckon {
+  to {
+    box-shadow: 0 0 6px #ffdc74;
+  }
+}
+#lyrics {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom), calc(46% - 38vw - 78px));
+  padding: 4px 22px;
+  min-height: 0;
+  font-size: clamp(21px, 3.6vw, 34px);
+  text-align: center;
+}
+#postcard {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  background: #632746ed;
+  color: #ffefcf;
+}
+#portrait {
+  max-width: 96%;
+  max-height: calc(100% - 140px);
+  object-fit: contain;
+  border: 5px solid #fff6db;
+  border-radius: 15px;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+#photo-actions {
+  max-width: 96%;
+}
+@media (max-width: 640px) {
+  #photo-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #portrait {
+    max-height: calc(100% - 220px);
+  }
+  #choir .actions button {
+    padding: 6px 10px;
+  }
+}
+@media (max-height: 510px) {
+  #choir .actions button,
+  #photo-actions button,
+  #choir #download {
+    padding: 4px 10px;
+    font-size: 15px;
+  }
+  #photo-actions {
+    display: flex;
+    gap: 6px;
+  }
+  #portrait {
+    max-height: calc(100% - 98px);
+  }
+  #postcard p {
+    display: none;
+  }
+  #choir-panel img {
+    width: 62px;
+    height: 62px;
+  }
+  #lyrics {
+    font-size: 19px;
+    bottom: 8px;
+  }
+}

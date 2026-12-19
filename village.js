@@ -106,6 +106,7 @@ export async function loadModels() {
       .multiply(rotation.makeRotationZ(twitch - p.lean))
       .multiply(scratch.makeScale(p.earX, p.earY * (p.ear === 4 ? 0.63 : 1), 1));
   }
+  const cast = new T.Group();
   let gifts,
     helpers = [];
   function register(c) {
@@ -144,7 +145,8 @@ export async function loadModels() {
       // Keep the stable game index even while a cat is away. Visibility can change on arrival.
       actors = cats.map(register);
       const capacity = cats.length + 3;
-      gifts = makeGifts(scene, capacity);
+      scene.add(cast);
+      gifts = makeGifts(cast, capacity);
       kitten.traverse((o) => {
         if (!o.isMesh) return;
         let pivot = o.parent;
@@ -158,31 +160,42 @@ export async function loadModels() {
           mesh.frustumCulled = false;
           mesh.receiveShadow = true;
           mesh.count = 0;
-          scene.add(mesh);
+          cast.add(mesh);
           level.push({ mesh, put, dirty, base, driver: joint[pivot.name] });
         }
       });
       if (batches.length !== 13) throw Error('Apricot meshes missing');
     },
-    draw(t) {
-      cam.updateMatrixWorld();
-      viewVolume.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    // Borrow only the instanced meshes. Island actors, their paths and helper roles stay untouched.
+    borrow(world, singers) {
+      const home = cast.parent;
+      const roster = [singers.map(c => ({ c, design: styleOf(c) }))];
+      world.add(cast);
+      return {
+        draw: (t, camera, detail) => this.draw(t, camera, roster, detail),
+        release: () => home.add(cast),
+      };
+    },
+    draw(t, camera = cam, roster = [actors, helpers], detail = null) {
+      camera.updateMatrixWorld();
+      viewVolume.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 
       gifts.reset();
       let close = 0,
         far = 0;
-      for (const group of [actors, helpers])
+      for (const group of roster)
         for (const rec of group) {
           const c = rec.c;
           if (c.away || !c.model.root.visible) continue;
           bounds.center.copy(c.pavement?.at || c.pos);
           bounds.center.y += (c.path?.[c.pi]?.carton ? 0.16 : 1) * c.hop + 0.3;
           if (!viewVolume.intersectsSphere(bounds)) continue;
-          const show = c.index < 0 || c.followed || cam.position.distanceToSquared(c.pos) < (rec.on ? 324 : 256);
+          const show = detail ?? (c.index < 0 || c.followed || camera.position.distanceToSquared(c.pos) < (rec.on ? 324 : 256));
           rec.on = show;
           c.model.rig.updateWorldMatrix(true, true);
           const p = rec.design;
           pose(c, t, p);
+          c.mouth?.(joint.Head);
           const count = show ? close++ : far++;
 
           gifts.add(p, joint.Head);
