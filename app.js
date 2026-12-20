@@ -7,7 +7,7 @@ import {
 } from './logic.js';
 import {
   adoptionPrice, ADOPT_HOURS, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
-} from './adopt.js';
+} from './adopt-20h.js';
 import { MATH_UNITS, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js';
 import { LESSONS } from './lessons.js';
 import { drawFigure } from './figures.js';
@@ -3710,4 +3710,15 @@ async function prepareIsland() {
   if (hot?.ready) hot.ready(boot);
   else boot(hot?.data ?? {});
 }
-prepareIsland();
+// 舊首頁若載入新版主程式，先更新頁面再啟動，避免讀寫存檔後才發現缺少新介面。
+if ($('birthday')) {
+  prepareIsland();
+} else {
+  const url = new URL(location.href);
+  if (url.searchParams.get('island-version') !== 'choir-1') {
+    url.searchParams.set('island-version', 'choir-1');
+    location.replace(url.href);
+  } else {
+    $('gather').textContent = '貓貓島更新中，請稍後重新整理';
+  }
+}

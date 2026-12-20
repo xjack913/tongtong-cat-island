@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ADOPT_MS, waitText, sanitizePending, adoptionPrice, arrived, canAdopt, newStarter } from '../adopt.js';
+import { ADOPT_MS, waitText, sanitizePending, adoptionPrice, arrived, canAdopt, newStarter } from '../adopt-20h.js';
+import * as previous from '../adopt.js';
 import { ISLANDS, UNLOCK, islandOpen, newlyOpened } from '../logic.js';
 import { ISLAND_IDS, award, ownedCats, sanitizeProfile, seenCount } from '../profile.js';
 
@@ -65,4 +66,13 @@ test('新舊訂單都從付款起算 20 小時，等待時不重複收費', () =
   assert.equal(arrived(pending, pending.at + ADOPT_MS - 1), false);
   assert.equal(arrived(pending, pending.at + ADOPT_MS), true);
   assert.deepEqual(pending, before);
+});
+
+test('舊首頁仍能讀取舊報價，付款檢查與實際扣款一致', () => {
+  assert.equal(previous.ADOPT_PRICE, 50);
+  assert.equal(previous.canAdopt({ owned: ids(3), coins: 10 }).ok, false);
+  assert.equal(previous.canAdopt({ owned: ids(3), coins: 50 }).ok, true);
+  assert.deepEqual(canAdopt({ owned: ids(3), coins: 10 }), { ok: true, price: 10 });
+  const pending = previous.sanitizePending({ cat: 6, at: 1000 }, 100);
+  assert.equal(arrived(pending, 1000 + 20 * 3600000), true);
 });
