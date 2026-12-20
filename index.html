@@ -714,6 +714,8 @@
   .adopt-chip svg { width: 40px; height: 40px; }
   .adopt-item { grid-template-columns: 56px minmax(0, 1fr) auto; }
   .adopt-item.is-picked { border-color: var(--sun); background: var(--sun-pale); }
+  .adopt-short { grid-column: 1 / -1; margin-top: 0; scroll-margin-block: 12px; }
+  .adopt-short strong { display: block; color: var(--ink-deep); font-size: clamp(1em, 6vw, var(--zy-2)); }
   .adopt-face { width: 100%; height: auto; aspect-ratio: 1; }
   .adopt-item__name { font-size: var(--zy-2); color: var(--ink-deep); }
   .adopt-item__about { font-size: var(--zy-3); line-height: 1.4; color: var(--text); }
@@ -858,7 +860,7 @@
     "./logic.js": "./logic.js?v=islands-14",
     "./adopt-20h.js": "./adopt-20h.js?v=1",
     "./profile.js": "./profile.js?v=islands-14",
-    "./scene.js": "./scene.js?v=islands-14",
+    "./scene.js": "./scene.js?v=islands-15",
     "./map-labels.js": "./map-labels.js?v=toys-13",
     "./avatar.js": "./avatar.js?v=toys-13",
     "./weather-scene.js": "./weather-scene.js?v=toys-13",
@@ -1689,6 +1691,6 @@
   <template id="badge-paw"><svg class="badge__icon" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></template>
 </div>
 
-<script type="module" src="app.js?v=choir-release-1"></script>
+<script type="module" src="app.js?v=islands-15"></script>
 </body>
 </html>

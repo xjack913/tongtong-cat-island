@@ -2637,8 +2637,12 @@ function start(hotData = {}, ownsStore = false) {
       buy.append(el('b', '', String(price)), el('span', '', '領養'));
       buy.setAttribute('aria-label', `領養${cats[index].name}，要 ${price} 個小魚金幣`);
       if (coins(profile) < price) buy.classList.add('is-short');
-      buy.addEventListener('click', () => askAdopt(index));
-      list.append(adoptItem(index, buy));
+      const item = adoptItem(index, buy);
+      const hint = el('p', 'shop-msg adopt-short');
+      hint.setAttribute('role', 'status');
+      item.append(hint);
+      buy.addEventListener('click', () => askAdopt(index, hint));
+      list.append(item);
     });
   }
 
@@ -2682,14 +2686,20 @@ function start(hotData = {}, ownsStore = false) {
     catsChanged(before);
   });
 
-  function askAdopt(index) {
+  function askAdopt(index, hint) {
     const list = owned();
     if (list.includes(index)) return renderAdopt();
-    const check = canAdopt({ owned: list, pending, coins: coins(profile) });
+    const previous = $('adopt-list').querySelector('.adopt-short:not(:empty)');
+    if (previous) previous.textContent = '';
+    const balance = coins(profile);
+    const check = canAdopt({ owned: list, pending, coins: balance });
     const { price } = check;
     if (!check.ok) {
       if (check.reason === 'coins') {
-        $('adopt-say').textContent = `小魚金幣還不夠喔！領養一隻要 ${price} 個，現在有 ${coins(profile)} 個。去跳臺跳一跳、改改作業，就可以賺小魚金幣。`;
+        adoptAsk = null;
+        $('adopt-confirm').hidden = true;
+        hint.append(el('strong', '', `還差 ${price - balance} 個金幣！`), '跳臺、改作業都能賺喔！');
+        hint.scrollIntoView({ block: 'nearest' });
         track('adopt_short', { what: 'coins' });
       }
       sound.play('pop');
@@ -2734,7 +2744,8 @@ function start(hotData = {}, ownsStore = false) {
       return;
     }
     const names = [...$('adopt-list').querySelectorAll('.adopt-item__name')].map((n) => n.textContent).join('、');
-    speak(plainText(`${$('adopt-say').textContent}${names}`), adoptReader);
+    const hint = $('adopt-list').querySelector('.adopt-short:not(:empty)');
+    speak(plainText(`${(hint || $('adopt-say')).textContent}${names}`), adoptReader);
     track('read_aloud', { what: 'adopt' });
   });
 

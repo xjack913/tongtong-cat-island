@@ -1211,7 +1211,7 @@ export function createScene(container, { models, cats: catData, present = null, 
     }
     setKoiGoal(koi, koi.x + Math.cos(a) * d, koi.z + Math.sin(a) * d, 0.85);
   }
-  function stepKoi(koi, dt, t) {
+  function stepKoi(koi, dt) {
     koi.timer -= dt;
     if (koi.timer <= 0 || Math.hypot(koi.tx - koi.x, koi.tz - koi.z) < 0.08) pickKoiGoal(koi);
     const far = Math.hypot(koi.tx - koi.x, koi.tz - koi.z) || 1;
@@ -1224,7 +1224,9 @@ export function createScene(container, { models, cats: catData, present = null, 
       const oz = koi.z - other.z;
       const gap = Math.hypot(ox, oz);
       if (gap > 0 && gap < 0.3) {
-        const push = ((0.3 - gap) / 0.3) * 1.5;
+        // 靠岸時減少讓路的力道，避免兩條魚把彼此擠在池邊。
+        const room = koi.limit - Math.hypot(koi.x - koi.cx, koi.z - koi.cz);
+        const push = ((0.3 - gap) / 0.3) * 1.5 * Math.min(1, room / 0.08);
         gx += (ox / gap) * push;
         gz += (oz / gap) * push;
       }
@@ -1244,25 +1246,17 @@ export function createScene(container, { models, cats: catData, present = null, 
     const rx = koi.x - koi.cx;
     const rz = koi.z - koi.cz;
     const out = Math.hypot(rx, rz);
+    // 碰岸時只限制位置，沿用池內的目標和上面的轉速限制，避免突然轉頭。
     if (out > koi.limit) {
       const nx = rx / out;
       const nz = rz / out;
       koi.x = koi.cx + nx * koi.limit;
       koi.z = koi.cz + nz * koi.limit;
-      // 真的碰到池邊就沿著池邊轉，不要頭朝外橫著滑
-      let hx = Math.sin(koi.heading);
-      let hz = Math.cos(koi.heading);
-      const outward = hx * nx + hz * nz;
-      if (outward > 0) {
-        hx -= nx * outward;
-        hz -= nz * outward;
-        koi.heading = Math.hypot(hx, hz) > 1e-3 ? Math.atan2(hx, hz) : koi.heading + Math.PI / 2;
-      }
-      pickKoiGoal(koi);
     }
     koi.fish.position.set(koi.x, koi.y, koi.z);
-    // 身體左右擺，游越快擺越快
-    koi.fish.rotation.y = koi.heading + Math.sin(t * (5 + koi.speed * 14) + koi.wiggle) * (0.05 + koi.speed * 0.22);
+    // 只累加這一幀的擺動，變速時不會連之前的時間一起重算。
+    koi.wiggle = (koi.wiggle + dt * (5 + koi.speed * 14)) % TAU;
+    koi.fish.rotation.y = koi.heading + Math.sin(koi.wiggle) * (0.035 + koi.speed * 0.12);
   }
 
   function buildPark2(island) {
@@ -5475,7 +5469,7 @@ export function createScene(container, { models, cats: catData, present = null, 
         transient.splice(i, 1);
       }
     }
-    kois.forEach((koi) => stepKoi(koi, dt, t));
+    kois.forEach((koi) => stepKoi(koi, dt));
     if (!reducedMotion) {
       stepSeaFish(dt);
     }
