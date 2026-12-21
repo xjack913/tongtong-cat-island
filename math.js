@@ -412,8 +412,8 @@ export function makeProblem(unit, rand = Math.random) {
   return maker ? maker(rand) : null;
 }
 
-// ---------- 作業：島上的貓自己一直去寫，寫好的放在講桌上，玩家一次最多拿 10 張來改 ----------
-// 沒有一天幾張的上限：貓越多寫越快，關掉網頁也照寫（跟回家睡覺補電一樣，下次打開一次算）
+// ---------- 作業：島主在的時候才寫，講桌和手上還沒改的合計最多 1000 張 ----------
+export const HOMEWORK_MAX = 1000;
 export const SHEET_MS = 3 * 60 * 1000; // 一隻貓大約 3 分鐘寫好一張
 export const BATCH_MAX = 10; // 一次最多改 10 張
 
@@ -452,11 +452,11 @@ function sheetUnit(seq) {
 }
 
 // 一疊作業：從第 start 張開始的 size 張題目。同一疊不出一模一樣的題目
-export function homeworkBatch(start, size) {
+export function homeworkBatch(start, size, units) {
   const list = [];
   for (let i = 0; i < size; i++) {
     const rand = seeded(`sheet${start + i}`, 4);
-    const unit = sheetUnit(start + i);
+    const unit = units?.[i] ?? sheetUnit(start + i);
     let p = makeProblem(unit, rand);
     for (let k = 0; k < 20 && list.some((q) => q.text === p.text && JSON.stringify(q.fig) === JSON.stringify(p.fig)); k++) p = makeProblem(unit, rand);
     list.push(p);
@@ -471,50 +471,73 @@ export function batchWriters(start, size, cats) {
   return Array.from({ length: size }, (_, i) => list[(start + i) % list.length]);
 }
 
-// 作業的狀態：at 算到哪個時間、pile 講桌上還沒改的張數、seq 下一張的編號、
-// batch 正在改的這一疊（start 第一張編號、cats 誰寫的、results 每張的結果：good 一次就改對、help 老師幫忙、null 還沒改）
+// queue 按寫好的順序記單元，seq 是已從講桌拿走的張數。拿走時才出題、分配作者。
+// batch 記住這一疊的單元、作者和批改結果，舊存檔還沒有單元時照原本的編號出題。
+export function pendingHomework(hw) {
+  return hw.pile + (hw.batch?.results.filter((r) => r === null).length ?? 0);
+}
+
 // catCount 是貓的總數：誰寫的編號超出範圍（存檔壞了）就不接那一疊，免得改作業卡打不開
 export function sanitizeHomework(value, now = Date.now(), catCount = 1000) {
   const int = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
-  const hw = { at: now, pile: 0, seq: 0, batch: null };
+  const validUnit = (n) => int(n, MATH_UNITS.length) && n > 0;
+  // 只接續還沒寫完的部分，不用存檔時間補算離島期間的作業。
+  const hw = { at: now, progress: 0, pile: 0, queue: [], seq: 0, batch: null };
   if (!value || typeof value !== 'object') return hw;
-  if (Number.isFinite(value.at) && value.at <= now) hw.at = value.at;
-  if (int(value.pile, 1e6)) hw.pile = value.pile;
   if (int(value.seq, 1e9)) hw.seq = value.seq;
   const b = value.batch;
   if (b && int(b.start, 1e9) && Array.isArray(b.cats) && Array.isArray(b.results) && b.results.length >= 1 && b.results.length <= BATCH_MAX
     && b.cats.length === b.results.length && b.cats.every((c) => int(c, catCount - 1))) {
     hw.batch = { start: b.start, cats: b.cats.slice(), results: b.results.map((r) => (r === 'good' || r === 'help' ? r : null)) };
+    if (Array.isArray(b.units) && b.units.length === b.results.length && b.units.every(validUnit)) hw.batch.units = b.units.slice();
   }
+  const room = HOMEWORK_MAX - pendingHomework(hw);
+  hw.pile = int(value.pile, 1e6) ? Math.min(room, value.pile) : 0;
+  if (hw.pile < room && Number.isFinite(value.progress) && value.progress >= 0 && value.progress < SHEET_MS) hw.progress = value.progress;
+  // 舊版只有張數，依舊版原先的出題順序補上單元。
+  hw.queue = Array.from({ length: hw.pile }, (_, i) =>
+    Array.isArray(value.queue) && validUnit(value.queue[i]) ? value.queue[i] : sheetUnit(hw.seq + i));
   return hw;
 }
 
-// 貓寫作業：catCount 隻貓從 hw.at 寫到 now，寫好幾張就放到講桌上。沒寫完的那一張留著下次接著寫
+// progress 記貓貓合計寫了幾毫秒。滿了就停，騰出空位後才重新起算。
 export function writeHomework(hw, catCount, now = Date.now()) {
-  if (!(catCount > 0)) return { ...hw, at: now, written: 0 };
-  if (!(now > hw.at)) return { ...hw, at: Math.min(hw.at, now), written: 0 };
-  const per = SHEET_MS / catCount;
-  const written = Math.floor((now - hw.at) / per);
-  if (!written) return { ...hw, written: 0 };
-  // 張數最多記到一百萬（跟存檔檢查的上限一樣，不然下次打開會被當成壞掉的存檔歸零）
-  return { ...hw, pile: Math.min(1e6, hw.pile + written), at: hw.at + written * per, written };
+  const room = HOMEWORK_MAX - pendingHomework(hw);
+  const work = hw.progress + Math.max(0, now - hw.at) * catCount;
+  const written = Math.min(room, Math.floor(work / SHEET_MS));
+  const progress = written === room ? 0 : work % SHEET_MS;
+  const next = { ...hw, at: now, progress, written };
+  if (written) {
+    const units = Array.from({ length: written }, (_, i) => sheetUnit(hw.seq + hw.pile + i));
+    next.queue = hw.queue.concat(units);
+    next.pile += written;
+  }
+  return next;
 }
 
 // 下一張還要多久寫好（毫秒）
 export function nextSheetIn(hw, catCount, now = Date.now()) {
-  if (!(catCount > 0)) return Infinity;
-  return Math.max(0, hw.at + SHEET_MS / catCount - now);
+  if (!(catCount > 0) || pendingHomework(hw) >= HOMEWORK_MAX) return Infinity;
+  return Math.max(0, hw.at + (SHEET_MS - hw.progress) / catCount - now);
 }
 
-// 從講桌拿一疊來改：最多 10 張
-export function takeBatch(hw, cats) {
-  const size = Math.min(BATCH_MAX, hw.pile);
-  if (!size || !cats.length) return hw;
+// 指定單元只拿那個單元，沒指定就照交作業的順序混合批改。
+export function takeBatch(hw, cats, unit = null) {
+  if (!cats.length || hw.batch?.results.includes(null)) return hw;
+  const units = [];
+  const queue = [];
+  for (const n of hw.queue) {
+    if (units.length < BATCH_MAX && (unit === null || unit === n)) units.push(n);
+    else queue.push(n);
+  }
+  const size = units.length;
+  if (!size) return hw;
   return {
     ...hw,
-    pile: hw.pile - size,
+    queue,
+    pile: queue.length,
     seq: hw.seq + size,
-    batch: { start: hw.seq, cats: batchWriters(hw.seq, size, cats), results: new Array(size).fill(null) },
+    batch: { start: hw.seq, units, cats: batchWriters(hw.seq, size, cats), results: new Array(size).fill(null) },
   };
 }
 

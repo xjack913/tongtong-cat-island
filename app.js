@@ -8,7 +8,7 @@ import {
 import {
   adoptionPrice, ADOPT_HOURS, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
 } from './adopt-20h.js';
-import { MATH_UNITS, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js';
+import { MATH_UNITS, HOMEWORK_MAX, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, pendingHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js';
 import { LESSONS } from './lessons.js';
 import { drawFigure } from './figures.js';
 import { zhuyin, plainText } from './zhuyin.js';
@@ -67,7 +67,7 @@ const ISLAND_COPY = {
 const ISLAND_INTRO = {
   home: '這是貓貓們的家，屋頂上的招牌是桐桐的印章。貓貓累了會回來睡貓床、吃飯喝水，有時候還會躲進屋子裡。',
   park1: '這是你的家。回到島上會先來這裡，聽最近島上的新鮮事，還可以選島主的樣子、回家睡覺補電。',
-  learn: '貓貓會自己來寫數學作業，寫好的放在講桌上。點老師或講台，你就可以當老師改作業，一次最多改 10 張，改對了就有小魚金幣！點黑板，戴眼鏡的貓貓老師還會上課。',
+  learn: '你在島上玩，貓貓才會寫作業。沒改的作業最多留 1000 張。點老師或講台，選你想先改的單元，一次最多改 10 張，改對了就有小魚金幣！點黑板，戴眼鏡的貓貓老師還會上課。',
   low: '按住大按鈕蓄力，能量滿了就放開，貓貓就會跳起來。完美跳的時候貓會在空中翻跟斗！玩一次要 3 個電。',
   shop: '可以用小魚金幣買水果、水和果汁，買了馬上吃掉、喝掉，就會補電。',
   go: '挑一隻你領養的貓貓下圍棋，先吃到 5 顆棋子就贏。每場用 5 個電，贏了拿 15 個小魚金幣。也可以跟小熊老師學圍棋！',
@@ -365,7 +365,7 @@ function start(hotData = {}, ownsStore = false) {
   let cardAction = null;
 
   // 學習數學島：貓寫好放在講桌上的作業、正在改的那一疊
-  let homework = sanitizeHomework(stored.hw, Date.now(), cats.length);
+  let homework = sanitizeHomework(stored.hw, performance.now(), cats.length);
 
   // 貓貓日記：舊到新排。島上一開始沒有貓，所以不再先放介紹用的日記，等領養的貓自己寫
   let diaries = sanitizeDiaries(hotData.diaries || stored.diaries, cats.length);
@@ -2164,8 +2164,7 @@ function start(hotData = {}, ownsStore = false) {
   });
 
   // ---------- 學習數學島：玩家當老師改作業 ----------
-  // 島上的貓自己一直去寫作業，寫好的放在講桌上；沒有一天幾張的上限，貓越多寫越快，關掉網頁也照寫。
-  // 玩家一次最多拿 10 張來改，這一疊改完、講桌上還有，就可以再拿一疊。
+  // 島主在前景玩時才寫。每疊最多 10 張，改完再選單元。
   // 按「寫對了／寫錯了」，改錯第一次老師給提示，第二次老師直接講解
   let stack = [];
   let sheetIndex = 0;
@@ -2175,45 +2174,77 @@ function start(hotData = {}, ownsStore = false) {
     if (plainText($(id).textContent) !== text) $(id).textContent = text;
   }
 
-  // 貓寫作業：算到現在寫好了幾張，放到講桌上
-  function writeSheets() {
-    const { written, ...next } = writeHomework(homework, owned().length, Date.now());
-    homework = next;
-    if (written) save();
-    scene.setPile(homework.pile);
-    return written;
+  let present = !document.hidden;
+  function updateDesk() {
+    const pending = pendingHomework(homework);
+    scene.setClass(present && pending < HOMEWORK_MAX ? owned() : []);
+    scene.setPile(pending);
   }
+
+  function writeSheets(pausing = false) {
+    if (!present) return;
+    const { written, ...next } = writeHomework(homework, owned().length, performance.now());
+    homework = next;
+    if (written || (pausing && homework.progress)) save();
+    if (written) {
+      updateDesk();
+      if (learnOpen && sheetIndex >= stack.length) renderLearn();
+    }
+  }
+
+  // 切到背景前結算前景時間，回來重新起算，保留還沒寫完的部分。
+  function setPresent(visible) {
+    if (present === visible) return;
+    if (visible) homework.at = performance.now();
+    else writeSheets(true);
+    present = visible;
+    updateDesk();
+  }
+  document.addEventListener('visibilitychange', () => setPresent(!document.hidden));
+  window.addEventListener('pagehide', () => setPresent(false));
+  window.addEventListener('pageshow', () => setPresent(!document.hidden));
 
   // 正在改的這一疊：改到哪裡記在 homework.batch，重新整理也接得下去
   function loadBatch() {
     const b = homework.batch;
-    stack = b ? homeworkBatch(b.start, b.results.length).map((p, i) => ({ p, cat: b.cats[i], tries: 0, done: b.results[i] !== null, result: b.results[i] })) : [];
+    stack = b ? homeworkBatch(b.start, b.results.length, b.units).map((p, i) => ({ p, cat: b.cats[i], tries: 0, done: b.results[i] !== null, result: b.results[i] })) : [];
     sheetIndex = stack.findIndex((s) => !s.done);
     if (sheetIndex < 0) sheetIndex = stack.length;
   }
-  const batchDone = () => !homework.batch || homework.batch.results.every((r) => r !== null);
+  updateDesk();
+  if (homework.batch?.results.includes(null)) loadBatch();
 
-  // 從講桌拿一疊新的來改：上一疊改完了、講桌上還有作業才拿
-  function takeSheets() {
-    if (!batchDone() || !homework.pile || !owned().length) return false;
-    homework = takeBatch(homework, owned());
-    save();
-    scene.setPile(homework.pile);
-    loadBatch();
-    return true;
+  const unitButtons = MATH_UNITS.map(({ n, name }) => {
+    const button = el('button', 'unit-chip');
+    button.type = 'button';
+    const count = el('span', 'unit-count');
+    button.append(el('b', '', String(n)), el('span', '', name), count);
+    button.addEventListener('click', () => takeSheets(n));
+    $('learn-units').insertBefore(button, $('learn-more'));
+    return { button, count };
+  });
+
+  function renderUnits() {
+    const counts = MATH_UNITS.map(() => 0);
+    for (const unit of homework.queue) counts[unit - 1]++;
+    unitButtons.forEach(({ button, count }, i) => {
+      button.disabled = !counts[i];
+      const label = `${counts[i]} 張`;
+      if (plainText(count.textContent) !== label) count.textContent = label;
+    });
   }
-
-  scene.setClass(owned());
-  writeSheets();
-  loadBatch();
 
   function openLearn() {
     sound.unlock();
     closeCards();
     track('class_open', { what: 'homework' });
-    learnOpen = true;
     writeSheets();
-    takeSheets();
+    learnOpen = true;
+    if (!homework.batch?.results.includes(null)) {
+      stack = [];
+      sheetIndex = 0;
+      setTip('', '');
+    }
     renderLearn();
     $('learn-card').hidden = false;
     showSheetTop();
@@ -2242,7 +2273,7 @@ function start(hotData = {}, ownsStore = false) {
   function waitLine() {
     const n = owned().length;
     if (!n) return '島上還沒有貓，沒有人寫作業。';
-    const minutes = Math.max(1, Math.ceil(nextSheetIn(homework, n, Date.now()) / 60000));
+    const minutes = Math.max(1, Math.ceil(nextSheetIn(homework, n, performance.now()) / 60000));
     return `貓貓正在寫作業，大約 ${minutes} 分鐘會寫好一張，等一下再來改喔！`;
   }
 
@@ -2254,26 +2285,32 @@ function start(hotData = {}, ownsStore = false) {
       return dot;
     }));
     dots.hidden = !stack.length;
+    const finished = sheetIndex >= stack.length;
     setText('learn-stats', total(profile, 'graded')
       ? `${who()}老師一共改了 ${total(profile, 'graded')} 張，一次就改對 ${total(profile, 'right')} 張。`
       : '點「寫對了」或「寫錯了」幫貓貓改作業。');
-    const finished = sheetIndex >= stack.length;
+    const choosing = finished && homework.pile > 0;
+    $('learn-card').classList.toggle('choosing', choosing);
+    $('learn-units').hidden = !choosing;
+    $('learn-main').hidden = choosing && !stack.length;
+    $('learn-prompt').hidden = !choosing || !!stack.length;
+    $('learn-dock').hidden = finished;
     $('sheet-body').hidden = finished;
     $('sheet-done').hidden = !finished;
     $('learn-unit').hidden = finished;
     $('learn-read').hidden = !synth;
     if (finished) {
-      $('grade-ok').hidden = true;
-      $('grade-no').hidden = true;
-      $('learn-next').hidden = true;
       const pile = homework.pile;
-      const more = $('learn-more');
-      more.hidden = !pile;
-      setText('learn-more', `再改 ${Math.min(BATCH_MAX, pile)} 張`);
+      if (pile) {
+        renderUnits();
+        setText('learn-total', `共 ${pile} 張`);
+        setText('learn-more', `混合改 ${Math.min(BATCH_MAX, pile)} 張`);
+        if (!stack.length) return;
+      }
       const left = pile ? `講桌上還有 ${pile} 張作業。` : waitLine();
       if (!stack.length) {
         setText('sheet-done-title', '講桌上還沒有作業');
-        setText('sheet-done-text', waitLine());
+        setText('sheet-done-text', left);
       } else {
         const good = stack.filter((s) => s.result === 'good').length;
         setText('sheet-done-title', '這一疊改完了！');
@@ -2282,7 +2319,6 @@ function start(hotData = {}, ownsStore = false) {
       setTip('', '');
       return;
     }
-    $('learn-more').hidden = true;
     const s = stack[sheetIndex];
     const cat = cats[s.cat];
     $('sheet-dot').style.background = cat.coat.body;
@@ -2309,6 +2345,7 @@ function start(hotData = {}, ownsStore = false) {
 
   // 改好一張：累積張數；一疊 10 張都改好了再算一次，10 張全部一次就改對的另外記
   function tallyGrade(firstTry) {
+    updateDesk();
     bump(profile, 'graded');
     if (firstTry) bump(profile, 'right');
     const results = homework.batch.results;
@@ -2323,6 +2360,8 @@ function start(hotData = {}, ownsStore = false) {
   function grade(saysRight, button) {
     const s = stack[sheetIndex];
     if (!s || s.done) return;
+    // 滿額時，從真正改完一張的時刻才有空位。
+    if (pendingHomework(homework) === HOMEWORK_MAX) homework.at = performance.now();
     sound.unlock();
     const name = cats[s.cat].name;
     if (saysRight === s.p.right) {
@@ -2382,16 +2421,20 @@ function start(hotData = {}, ownsStore = false) {
     showSheetTop();
   });
 
-  // 這一疊改完了，講桌上還有：再拿一疊
-  $('learn-more').addEventListener('click', () => {
+  function takeSheets(unit) {
     writeSheets();
-    if (!takeSheets()) return;
+    const next = takeBatch(homework, owned(), unit);
+    if (next === homework) return;
+    homework = next;
+    save();
+    loadBatch();
     stopSpeaking();
     setTip('', '');
     sound.play('page');
     renderLearn();
     showSheetTop();
-  });
+  }
+  $('learn-more').addEventListener('click', () => takeSheets(null));
 
   $('learn-read').addEventListener('click', () => {
     const s = stack[sheetIndex];
@@ -2774,8 +2817,8 @@ function start(hotData = {}, ownsStore = false) {
     owned().forEach((index) => scene.arrive(index));
     scene.setOpen(needMap());
     updateNav();
-    scene.setClass(owned());
     writeSheets();
+    updateDesk();
     refreshBoards();
     if (!$('adopt-card').hidden) renderAdopt();
     const introduce = () => introduceIslands(owned().length > before ? 1400 : 0);
@@ -2899,7 +2942,7 @@ function start(hotData = {}, ownsStore = false) {
     }
     if (!$('learn-card').hidden) {
       const s = stack[sheetIndex];
-      if (!s) return { from: 'learn', show: '改作業：這一疊改完了', detail: '改作業：這一疊改完了' };
+      if (!s) return { from: 'learn', show: '改作業：講桌上的作業', detail: '改作業：講桌上的作業' };
       const name = cats[s.cat].name;
       const show = `改作業：第 ${s.p.unit} 單元 ${MATH_UNITS[s.p.unit - 1].name}，${name}的作業`;
       return { from: 'learn', show, detail: `${show}｜題目：${s.p.text}｜${name}寫：${s.p.catAnswer}｜正確答案：${s.p.answer}` };
@@ -3593,6 +3636,7 @@ function start(hotData = {}, ownsStore = false) {
   setInterval(() => {
     // 演出只暫停場景互動。到期照常入島，通知和新島介紹等回到島上再顯示。
     checkArrival();
+    writeSheets();
     if (birthday) return;
     if (openIslandId) renderIsland();
     if (openCatIndex !== null) {
@@ -3603,12 +3647,8 @@ function start(hotData = {}, ownsStore = false) {
     if (coachOpen) renderCoach();
     sleepTick();
     if (asleep() && !$('home-card').hidden) renderSleep();
-    // 貓一直在寫作業：講桌上的張數、改作業卡片上「還有幾張」跟著變
-    writeSheets();
-    if (learnOpen && !$('learn-card').hidden && sheetIndex >= stack.length) {
-      if (!stack.length) takeSheets();
-      renderLearn();
-    }
+    // 還沒有作業時更新等待時間，新作業到了由 writeSheets 顯示選單。
+    if (present && learnOpen && sheetIndex >= stack.length && !homework.pile) renderLearn();
     // 帶貓中的倒數（字一樣就不換，注音才不會一直重畫）
     if (pending && !$('adopt-card').hidden) {
       const line = `我出門去帶${cats[pending.cat].name}回來了，還要 ${waitText(pending, Date.now())}才會到。等牠到了，才可以再領養下一隻喔！`;
@@ -3722,12 +3762,12 @@ async function prepareIsland() {
   else boot(hot?.data ?? {});
 }
 // 舊首頁若載入新版主程式，先更新頁面再啟動，避免讀寫存檔後才發現缺少新介面。
-if ($('birthday')) {
+if ($('birthday') && $('learn-units')) {
   prepareIsland();
 } else {
   const url = new URL(location.href);
-  if (url.searchParams.get('island-version') !== 'choir-1') {
-    url.searchParams.set('island-version', 'choir-1');
+  if (url.searchParams.get('island-version') !== 'homework-1') {
+    url.searchParams.set('island-version', 'homework-1');
     location.replace(url.href);
   } else {
     $('gather').textContent = '貓貓島更新中，請稍後重新整理';

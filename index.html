@@ -543,6 +543,25 @@
   }
   .unit-chip b { margin-right: 4px; color: var(--ink); font: 600 var(--zy-3) var(--num); }
   .unit-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink-pale); color: var(--ink-deep); }
+  #learn-prompt { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 12px; padding: 8px 12px; border-radius: 12px; font-size: var(--zy-2); background: var(--sun-pale); color: var(--ink-deep); }
+  #learn-total { font-size: var(--zy-3); white-space: nowrap; }
+  #learn-units .unit-chip { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px; padding: 8px; color: var(--ink-deep); scroll-margin: 12px; }
+  #learn-units .unit-chip b { margin: 0; display: grid; place-items: center; width: 1.55em; height: 1.55em; background: var(--ink-pale); border-radius: 50%; }
+  #learn-units .unit-chip:enabled:is(:hover, :focus-visible) { background: var(--ink-pale); border-color: var(--ink); }
+  #learn-units .unit-chip:disabled { color: var(--text-2); background: #F6F7FA; opacity: 0.65; cursor: default; }
+  .unit-count { grid-column: 2; justify-self: start; padding: 2px 8px; border-radius: 999px; color: var(--low-deep); background: var(--low-pale); font-family: var(--num); white-space: nowrap; }
+  :disabled > .unit-count { color: var(--text-2); background: transparent; }
+  #learn-card.choosing .sheet__done { padding: 0; }
+  #learn-more { grid-column: 1 / -1; min-height: 50px; font-size: var(--zy-3); }
+  @media (max-width: 899px) {
+    #learn-card.choosing { max-height: 88%; }
+    #learn-units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #learn-more { grid-column: auto; border-radius: 12px; white-space: normal; padding: 4px; }
+    #learn-units .unit-chip { padding: 6px; }
+    #learn-units .unit-chip b { align-self: start; grid-row: 1 / 3; }
+    #learn-units .unit-chip span:first-of-type { align-self: start; }
+    .unit-count { align-self: end; }
+  }
   .sheet {
     position: relative; margin-top: 10px; padding: 12px 14px 14px; border: 2px solid #E6E1CF; border-radius: 16px; background-color: #FFFEF8;
     background-image: linear-gradient(#EDEFFA 1px, transparent 1px), linear-gradient(90deg, #EDEFFA 1px, transparent 1px); background-size: 22px 22px;
@@ -858,6 +877,7 @@
 {
   "imports": {
     "./logic.js": "./logic.js?v=islands-14",
+    "./math.js": "./math.js?v=homework-1",
     "./adopt-20h.js": "./adopt-20h.js?v=1",
     "./profile.js": "./profile.js?v=islands-14",
     "./scene.js": "./scene.js?v=islands-15",
@@ -1097,7 +1117,7 @@
       <li data-need="stage"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5l11-2v13.2a3 3 0 1 1-2-2.8V6.1l-7 1.3v10.3a3 3 0 1 1-2-2.8z"/></svg></span><span><b>表演區</b>點轉圈圈、揮手、翻跟斗、唱歌，臺上的貓就會表演；按拍手，臺下的貓一起拍。點生日蛋糕，就可以跟全島貓咪唱生日快樂歌、許願和拍照。</span></li>
       <li data-need="diary"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>日記區</b>貓貓會把今天做的事寫成日記。按貓掌幫日記蓋掌印，按「唸給我聽」就會唸出來。</span></li>
       <li data-need="track"><span class="help-icon" aria-hidden="true">7</span><span><b>跑步田徑場島</b>七隻貓各站一條跑道，到齊後按「開始比賽」，跑一圈看誰第一名。跑道外面的草場，也常有貓跑來跑去。</span></li>
-      <li data-need="learn"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 3.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9.4 19.6 4 21l1.4-5.4z"/></svg></span><span><b>學習數學島</b>點黑板，戴眼鏡的貓貓老師會上課，教一年級上學期的 9 個單元。島上的貓會自己一直來寫作業，寫好的放在講桌上，貓越多寫越快。點老師或講台就改作業，一次最多改 10 張，你當老師按「寫對了」或「寫錯了」，改錯了老師會提醒你。</span></li>
+      <li data-need="learn"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 3.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9.4 19.6 4 21l1.4-5.4z"/></svg></span><span><b>學習數學島</b>點黑板，戴眼鏡的貓貓老師會上課，教一年級上學期的 9 個單元。你在島上玩，貓貓才會寫作業，貓越多寫越快。關掉遊戲或切到背景就暫停，沒改的作業最多留 1000 張。點老師或講台，選想先改的單元，也可以混合改，一次最多改 10 張。你當老師按「寫對了」或「寫錯了」，改錯了老師會提醒你。</span></li>
       <li data-need="go"><span class="help-icon" aria-hidden="true">棋</span><span><b>圍棋島</b>挑一隻領養的貓貓下圍棋，先累計吃到 5 顆就贏。一場用 5 個電，贏了拿 15 個小魚金幣。小熊老師也會免費教圍棋：氣、吃子、禁著點和打劫。</span></li>
       <li><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>島主卡</b>取一個自己的名字。玩過的東西都會一直累積，下次來還在，還可以收集徽章。記下島主暗號，換裝置也找得回來。</span></li>
       <li data-need="low"><span class="help-icon" aria-hidden="true">？</span><span><b>貓貓教練</b>頭上綁頭帶、用兩隻腳走路。看到晃來晃去、頭上冒「？」的貓，就會叫牠去跳臺跳。</span></li>
@@ -1207,7 +1227,7 @@
       </div>
       <button class="card__close" type="button" data-close aria-label="關閉">×</button>
     </div>
-    <div class="learn-main">
+    <div class="learn-main" id="learn-main">
       <section class="sheet" id="sheet" aria-live="polite">
         <div id="sheet-body">
           <header class="sheet__head">
@@ -1252,7 +1272,11 @@
         <p class="learn-stats" id="learn-stats"></p>
       </div>
     </div>
-    <div class="card__dock">
+    <p id="learn-prompt" hidden>想先改哪個單元？<span id="learn-total"></span></p>
+    <div class="unit-grid" id="learn-units" role="group" aria-label="選一個單元改作業" hidden>
+      <button class="sticker sticker--solid" id="learn-more" type="button">混合改 10 張</button>
+    </div>
+    <div class="card__dock" id="learn-dock">
       <div class="grade-row" id="grade-row">
         <button class="grade" id="grade-ok" type="button">
           <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><circle cx="20" cy="20" r="14"/></svg>
@@ -1263,7 +1287,6 @@
           <span>寫錯了</span>
         </button>
         <button class="sticker sticker--solid grade-next" id="learn-next" type="button" hidden>下一張</button>
-        <button class="sticker sticker--solid grade-next" id="learn-more" type="button" hidden>再改 10 張</button>
       </div>
     </div>
   </article>
@@ -1691,6 +1714,6 @@
   <template id="badge-paw"><svg class="badge__icon" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></template>
 </div>
 
-<script type="module" src="app.js?v=islands-15"></script>
+<script type="module" src="app.js?v=homework-1"></script>
 </body>
 </html>
