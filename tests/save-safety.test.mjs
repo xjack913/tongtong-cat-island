@@ -62,7 +62,7 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
     profile,
     match: readMatch(round, 8), parkedMatches: {},
     records: [], raceBoard: null, sound: { on: false, play() {} }, diaries: [], storySeen: true,
-    homework: [], newsLog: [], atHome: false, sleepAt: 0, bridgeSeen: true,
+    homework: { at: 1200, progress: 3400, pile: 2, queue: [2, 4] }, newsLog: [], atHome: false, sleepAt: 0, bridgeSeen: true,
     stored: {}, starter: null, pending: null, offer: null, introduced: [],
     profileEditing: false, cardAction: null, cats: Array(8),
     crypto: webcrypto, TextEncoder, readMatch, applyRemote, award, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile,
@@ -92,6 +92,12 @@ test('the new save migrates the original card and match, then ignores old tabs w
   data.set(oldKey, JSON.stringify({ profile: { counts: {} } }));
   assert.deepEqual(go.readStore(), migrated);
   assert.equal(go.readStore().profile.counts.coinsIn, 15);
+});
+
+test('作業存檔保留單元和寫到一半的進度，不把分頁計時寫成舊版的日期', () => {
+  const { go, local } = harness();
+  assert.equal(go.save(), true);
+  assert.deepEqual(local().hw, { progress: 3400, pile: 2, queue: [2, 4] });
 });
 
 test('the public preview does not read or write the real save', () => {

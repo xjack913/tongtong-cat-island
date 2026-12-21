@@ -8,7 +8,8 @@ import {
 import {
   adoptionPrice, ADOPT_HOURS, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
 } from './adopt-20h.js';
-import { MATH_UNITS, HOMEWORK_MAX, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, pendingHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js';
+// 舊首頁也可能載到新版 app.js，直接指定數學模組版本，才能在啟動前更新首頁。
+import { MATH_UNITS, HOMEWORK_MAX, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, pendingHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js?v=homework-1';
 import { LESSONS } from './lessons.js';
 import { drawFigure } from './figures.js';
 import { zhuyin, plainText } from './zhuyin.js';
@@ -441,7 +442,9 @@ function start(hotData = {}, ownsStore = false) {
 
   function save(chess = match, ownerProfile = profile, goParked = parkedMatches) {
     return writeStore({
-      records, race: raceBoard, sound: sound.on, diaries, diarySeeded: true, storySeen, hw: homework,
+      records, race: raceBoard, sound: sound.on, diaries, diarySeeded: true, storySeen,
+      // at 只在這個分頁計時，不存進 JSON，避免舊版當成日期補寫大量作業。
+      hw: { ...homework, at: undefined },
       profile: ownerProfile, news: newsLog, stayHome: atHome, sleepAt, goMatch: matchRecord(chess), goParked,
       adoptV: 1, bridgeSeen, before: stored.before, starter, pending, offer, introduced,
     });
