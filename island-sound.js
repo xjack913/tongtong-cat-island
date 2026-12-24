@@ -29,9 +29,9 @@ export function createSound(enabled, onCarols = () => {}) {
   let away = document.hidden, epoch = 0, voiceTicket = 0, listening = false, loadingVoice = false;
   const cache = new Map(), pending = new Map(), live = new Map(), last = new Map();
   const layers = { nature: { level: .21 }, music: { level: .25 } };
-  let carols = null;
+  let carols = null, onStage = false;
   let mediaOnly = false;
-  const canPlay = () => (ctx || mediaOnly) && on && !away && !solo;
+  const canPlay = () => (ctx || mediaOnly) && on && !away && !solo && !onStage;
   const url = key => new URL('./audio/' + key + '.mp3', import.meta.url);
   const ramp = (gain, value, time) => {
     gain.cancelScheduledValues(ctx.currentTime);
@@ -125,7 +125,9 @@ export function createSound(enabled, onCarols = () => {}) {
   function syncCarols() {
     const track = carols;
     if (!track) return;
-    const play = canPlay() && layers.music.level > 0;
+    // 在舞臺上靜音仍要對嘴。縮到背景才依一般音樂規則暫停。
+    track.audio.muted = !on || !layers.music.level;
+    const play = onStage ? !away : canPlay() && layers.music.level > 0;
     if (play === track.play) return;
     track.play = play;
     const turn = ++track.turn;
@@ -143,8 +145,8 @@ export function createSound(enabled, onCarols = () => {}) {
   }
   function toggleCarols() {
     if (carols) return stopCarols();
-    if (!on || solo || away || !layers.music.level) return onCarols('muted');
-    unlock();
+    if (!onStage && (!on || solo || away || !layers.music.level)) return onCarols('muted');
+    unlock(onStage);
     const audio = new Audio();
     const track = carols = { audio, turn: 0 };
     audio.loop = true;
@@ -230,7 +232,7 @@ export function createSound(enabled, onCarols = () => {}) {
     for (const track of live.values()) if (track.voice) stop(track);
   }
   async function play(name, index, inShow = false) {
-    if ((!ctx && !mediaOnly) || !on || away || solo !== inShow) return false;
+    if ((!ctx && !mediaOnly) || !on || away || onStage || solo !== inShow) return false;
     if (listening && name !== 'meow') return false;
     const voice = name === 'meow' || name === 'sing';
     const key = voice ? voiceKey(index) : Object.hasOwn(cues, name) ? cues[name] : null;
@@ -261,7 +263,7 @@ export function createSound(enabled, onCarols = () => {}) {
     if (away) quiet();
     else {
       if (bus && on) ramp(bus.gain, 1, .01);
-      if ((ctx || mediaOnly) && !solo) unlock();
+      if ((ctx || mediaOnly) && !solo) unlock(onStage);
     }
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
@@ -269,6 +271,13 @@ export function createSound(enabled, onCarols = () => {}) {
   window.addEventListener('pageshow', () => visibility(document.hidden));
   return {
     toggleCarols, stopCarols,
+    carolStage(active) {
+      onStage = active;
+      quiet();
+      if (active && !carols) toggleCarols();
+    },
+    get carolTime() { return carols?.audio.currentTime || 0; },
+    get musicLevel() { return layers.music.level; },
     get caroling() { return !!carols?.play && !carols.audio.paused && carols.audio.readyState >= 2; },
     get carolTitle() {
       if (!this.caroling) return '';

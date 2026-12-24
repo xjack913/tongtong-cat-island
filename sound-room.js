@@ -91,6 +91,7 @@ export function soundRoom({ cats, owned, sound, stopSpeaking, toggle, adopt }) {
     input.oninput = () => sound.level(input.dataset.layer, input.valueAsNumber / 200);
   }
   button.onclick = () => {
+    panel.querySelector('[data-layer="music"]').value = Math.round(sound.musicLevel * 200);
     stopSpeaking();
     populate();
     sound.unlock();

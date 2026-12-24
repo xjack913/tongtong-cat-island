@@ -83,6 +83,41 @@ function choir(t) {
   return { ...result, tracks, events };
 }
 
+test('進耶誕舞臺只留合唱，靜音保留嘴型時鐘，縮小後接回原本音量及自然聲', async t => {
+  const { sound, tracks, active, doc } = choir(t);
+  sound.set(false);
+  sound.carolStage(true);
+  await settle();
+  const [song] = tracks;
+  song.currentTime = 120;
+  assert.equal(sound.carolTitle, '裝飾大廳');
+  assert.ok(song.muted && !song.paused);
+  sound.set(true);
+  assert.ok(!song.muted);
+  assert.equal(await sound.play('spin'), false);
+  assert.deepEqual(active(), []);
+  sound.level('music', 0);
+  assert.ok(song.muted && !song.paused);
+  sound.level('music', .3);
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(song.paused);
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(!song.paused);
+  sound.carolStage(false);
+  await settle();
+  assert.deepEqual(active(), ['coast']);
+  assert.equal(song.volume, .3);
+  assert.equal(tracks.length, 1);
+  assert.equal(sound.carolTime, 120);
+  sound.carolStage(true);
+  sound.stopCarols();
+  sound.carolStage(false);
+  await settle();
+  assert.deepEqual(active(), ['coast', 'play']);
+});
+
 test('耶誕連播只在點選後啟動，跨島沿用同一首，生日、靜音與切背景暫停並原位接回', async t => {
   const { sound, events, tracks, doc, active } = choir(t);
   await settle();

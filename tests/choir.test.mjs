@@ -7,9 +7,18 @@ import { ownedCats, sanitizeProfile } from '../profile.js';
 import { arrange, tilt } from '../choir/seats.js';
 import { end, intro, response, score, soundtrack } from '../choir/score.js';
 import { Finale } from '../choir/finale.js';
+import { carolPose } from '../choir/carol-pose.js';
 import { savePhoto } from '../choir/photo.js';
 
 const ids = (n) => Array.from({ length: n }, (_, i) => (37 * i + 7) % 100);
+test('三首耶誕曲跟著媒體時間對嘴，段落會再唱，曲間和尾奏閉嘴', () => {
+  for (const [start, verse] of [[0, 41.344], [84.268, 37.696], [198.936, 49.248]]) {
+    assert.equal(carolPose(start).mouth, 0);
+    assert.ok(carolPose(start + .23).mouth > .4);
+    assert.ok(carolPose(start + verse + .23).mouth > .4);
+  }
+  for (const end of [84, 198.5, 298.5]) assert.equal(carolPose(end).singing, false);
+});
 test('門檻依本機及其他裝置領養聯集，不計重複與無效編號', () => {
   for (const n of [0, 7, 8, 14, 34, 35, 50, 100]) {
     const list = ids(n);

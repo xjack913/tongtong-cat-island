@@ -1,5 +1,5 @@
-import { createSound } from './island-sound.js?v=carols-1';
-import { soundRoom } from './sound-room.js?v=carols-1';
+import { createSound } from './island-sound.js?v=carols-2';
+import { soundRoom } from './sound-room.js?v=carols-2';
 // 桐桐貓貓島：串起 3D 場景、跳臺大按鈕、表演區按鈕、貓貓日記、學習數學島改作業、排行榜與卡片。所有資料文字一律用 textContent。
 import {
   LEVELS, LEVEL_KEYS, PERFECT, TRICKS, DIARY_MAX, makeCats, personality, sanitizeRecords, sanitizeDiaries, composeDiary, dateText,
@@ -1406,29 +1406,32 @@ function start(hotData = {}, ownsStore = false) {
     const active = ['loading', 'playing', 'paused'].includes(state);
     const button = $('carols');
     button.setAttribute('aria-pressed', String(active));
-    button.querySelector('strong').textContent = active ? '停止合唱' : '耶誕合唱';
+    button.querySelector('strong').textContent = active ? '回合唱團' : '耶誕合唱';
     button.querySelector('small').textContent = {
       loading: '暖嗓中…', playing: '循環播放中', paused: '已暫停',
     }[state] || '三首連播';
     const stop = $('room-carols-stop');
     if (stop) stop.hidden = !active;
     if (state === 'muted') showToast('貓貓準備好了', sound.on ? '到「聽貓叫」把音樂調大一點' : '先打開島上的聲音喔！');
-    if (state === 'error') showToast('合唱沒播出來', '請再點一次耶誕合唱');
+    if (state === 'error') {
+      if (showRequest?.carols) leaveShow();
+      showToast('合唱沒播出來', '請再點一次耶誕合唱');
+    }
   }
-  $('carols').onclick = () => {
-    if (!birthday && focus === 'stage' && opened('stage')) sound.toggleCarols();
-  };
-
-  let birthday = null;
-  function leaveBirthday() {
-    birthday?.abort();
+  let showRequest = null;
+  function leaveShow() {
+    showRequest?.abort();
   }
-  $('birthday').onclick = async () => {
-    if (birthday || focus !== 'stage' || !opened('stage')) return;
+  $('carols').onclick = () => enterShow(true);
+  $('birthday').onclick = () => enterShow(false);
+  async function enterShow(carols) {
+    if (showRequest || focus !== 'stage' || !opened('stage')) return;
     closeCards();
     const pending = new AbortController();
-    birthday = pending;
+    showRequest = pending;
+    pending.carols = carols;
     const finish = () => pending.abort();
+    const minimize = () => pending.abort('background');
     const loading = el('button', 'sticker', '貓貓準備中… 點我取消');
     loading.id = 'cancel-birthday';
     loading.onclick = finish;
@@ -1436,7 +1439,7 @@ function start(hotData = {}, ownsStore = false) {
     $('app').inert = true;
     const style = el('link');
     style.rel = 'stylesheet';
-    style.href = new URL('./choir/show.css', location.href);
+    style.href = new URL('./choir/show.css?v=carols-2', location.href);
     const styled = new Promise((ok, fail) => {
       style.onload = ok;
       style.onerror = fail;
@@ -1445,20 +1448,26 @@ function start(hotData = {}, ownsStore = false) {
     pending.signal.addEventListener('abort', () => {
       loading.remove();
       style.remove();
-      birthday = null;
-      sound.solo(false);
+      showRequest = null;
+      if (carols) {
+        if (pending.signal.reason !== 'background') sound.stopCarols();
+        sound.carolStage(false);
+      } else sound.solo(false);
       $('app').inert = false;
       $('app').classList.remove('concert');
-      $('birthday').focus({ preventScroll: true });
+      $(carols ? 'carols' : 'birthday').focus({ preventScroll: true });
     }, { once: true });
     try {
-      const [{ openChoir }] = await Promise.all([import('./choir/show.js?v=2.1'), styled]);
+      // 在原始點擊內啟動媒體，避免 iPad 在載入舞臺後要求再按一次。
+      if (carols) sound.carolStage(true);
+      const module = carols ? import('./choir/carols.js?v=carols-2') : import('./choir/show.js?v=2.1');
+      const [{ openChoir }] = await Promise.all([module, styled]);
       if (pending.signal.aborted) return;
       if (focus !== 'stage' || !opened('stage') || $('stage-dock').hidden) return finish();
       loading.remove();
-      sound.solo(true);
+      if (!carols) sound.solo(true);
       $('app').classList.add('concert');
-      openChoir({ scene, sound, cats,
+      openChoir({ scene, sound, cats, minimize,
         // 每首歌排隊前再查一次，包含背景計時器暫停後直接按重唱的情況。
         owned: () => {
           checkArrival();
@@ -1469,13 +1478,13 @@ function start(hotData = {}, ownsStore = false) {
     } catch (error) {
       if (!pending.signal.aborted) {
         finish();
-        showToast('貓貓還在準備', '請再點一次生日快樂歌');
+        showToast('貓貓還在準備', carols ? '請再點一次耶誕合唱' : '請再點一次生日快樂歌');
       }
     }
-  };
+  }
   function goIsland(id, quiet = false, auto = false) {
     if (CHOIR_TEST && id === 'rank') return;
-    leaveBirthday();
+    leaveShow();
     closeCards();
     focus = id;
     sound.scene(id);
@@ -1643,7 +1652,7 @@ function start(hotData = {}, ownsStore = false) {
 
   function tick() {
     requestAnimationFrame(tick);
-    if (birthday) return;
+    if (showRequest) return;
     if (!$('stage-dock').hidden) tickStage();
     if (!$('race-dock').hidden) tickRace();
     if ($('dock').hidden || !LEVELS[focus]) return;
@@ -2679,7 +2688,7 @@ function start(hotData = {}, ownsStore = false) {
       sound.play('meow', index);
       showToast(`${cats[index].name}搬來島上了！`, '假扮成貓的人把牠帶回來了');
     };
-    if (birthday) birthday.signal.addEventListener('abort', announce, { once: true });
+    if (showRequest) showRequest.signal.addEventListener('abort', announce, { once: true });
     else announce();
     tallied();
     catsChanged(before);
@@ -2696,7 +2705,7 @@ function start(hotData = {}, ownsStore = false) {
     refreshBoards();
     if (!$('adopt-card').hidden) renderAdopt();
     const introduce = () => introduceIslands(owned().length > before ? 1400 : 0);
-    if (birthday) birthday.signal.addEventListener('abort', introduce, { once: true });
+    if (showRequest) showRequest.signal.addEventListener('abort', introduce, { once: true });
     else introduce();
   }
 
@@ -3018,7 +3027,7 @@ function start(hotData = {}, ownsStore = false) {
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || $('sound-room')?.open) return;
-    if (birthday) return leaveBirthday();
+    if (showRequest) return leaveShow();
     if ($('report-card').hidden) closeCards();
     else closeReport();
   });
@@ -3524,7 +3533,7 @@ function start(hotData = {}, ownsStore = false) {
     // 演出只暫停場景互動。到期照常入島，通知和新島介紹等回到島上再顯示。
     checkArrival();
     writeSheets();
-    if (birthday) return;
+    if (showRequest) return;
     if (openIslandId) renderIsland();
     if (openCatIndex !== null) {
       const info = scene.catInfo(openCatIndex);
@@ -3670,8 +3679,8 @@ if ($('birthday') && $('learn-units') && $('sound-21') && $('carols')) {
   prepareIsland();
 } else {
   const url = new URL(location.href);
-  if (url.searchParams.get('island-version') !== 'carols-1') {
-    url.searchParams.set('island-version', 'carols-1');
+  if (url.searchParams.get('island-version') !== 'carols-2') {
+    url.searchParams.set('island-version', 'carols-2');
     location.replace(url.href);
   } else {
     $('gather').textContent = '貓貓島更新中，請稍後重新整理';

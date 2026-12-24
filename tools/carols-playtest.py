@@ -1,12 +1,12 @@
 import sys
 import threading
 
-sys.stdout.reconfigure(encoding="utf8")
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+sys.stdout.reconfigure(encoding="utf8")
 dist = Path(sys.argv[1]).resolve()
 assert "const SOUND_TEST = true;" in (dist / "app.js").read_text(encoding="utf8")
 
@@ -81,18 +81,35 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Static) as s, sync_playwright() as pw
             box = page.locator("#carols").bounding_box()
             assert box and 0 <= box["x"] <= w - box["width"] and 0 <= box["y"] <= h - box["height"]
         page.tap("#carols")
+        page.wait_for_selector("#choir.carol-show")
+        assert "12 隻" in page.inner_text("#carol-count")
+        assert not page.locator("#cake, #languages, #postcard").count()
+        assert page.evaluate("document.getElementById('app').inert")
         until("track() && track().currentTime > .5")
         print("duration", page.evaluate("track().duration"), flush=True)
         page.wait_for_timeout(1500)
         for at, name in [(0, "鈴兒響叮噹"), (86, "裝飾大廳"), (201, "平安夜")]:
             if at:
                 page.evaluate("n=>track().currentTime=n", at)
-            until('s=>document.getElementById("stage-who").textContent.includes(s)', arg=name)
+            until('s=>document.getElementById("carol-title").textContent.includes(s)', arg=name)
             print("song", name, flush=True)
         page.evaluate("track().currentTime=track().duration-1.2")
         until("track().currentTime>track().duration-1.5")
         until("track().currentTime>.08 && track().currentTime<4")
         print("loop ok", flush=True)
+        page.wait_for_selector("#choir.unobstructed")
+        page.touchscreen.tap(512, 400)
+        page.wait_for_timeout(550)
+        page.tap("#choir-sound")
+        assert page.evaluate("track().muted && !track().paused")
+        page.tap("#choir-sound")
+        assert page.evaluate("!track().muted")
+        page.tap("#choir-mini")
+        assert not page.locator("#choir").count() and not page.evaluate("track().paused")
+        page.tap("#carols")
+        page.wait_for_selector("#choir.carol-show")
+        assert page.evaluate('audios.filter(a=>a.src.endsWith("carols.mp3")).length===1')
+        page.tap("#choir-mini")
         page.tap("#birthday")
         page.wait_for_selector("#zh")
         assert page.evaluate("track().paused")
@@ -107,6 +124,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Static) as s, sync_playwright() as pw
         page.tap("#sound-room-open")
         page.tap("#room-carols-stop")
         assert page.evaluate("!track()")
+        page.tap(".room-close")
+        page.tap('[data-island="stage"]')
+        page.tap("#carols")
+        page.wait_for_selector("#choir.carol-show")
+        page.tap("#choir-exit")
+        assert not page.evaluate("track() || document.getElementById('app').inert")
+        assert not page.locator("#choir").count()
         assert not errors, errors
         print("PASS", flush=True)
     finally:

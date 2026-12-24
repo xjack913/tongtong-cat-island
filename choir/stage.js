@@ -60,7 +60,7 @@ function sign(world, lang, y, z, span, clay) {
   c.font = 'bold ' + (en ? 188 : 235) + 'px "Arial Rounded MT Bold","Huninn","Microsoft JhengHei",sans-serif';
   c.lineJoin = 'round';
   c.lineWidth = 10;
-  const text = en ? 'Happy Birthday!' : '生日快樂';
+  const text = lang === 'carols' ? '耶誕快樂' : en ? 'Happy Birthday!' : '生日快樂';
   c.strokeStyle = '#ffb493';
   c.strokeText(text, 768, 183, 1490);
   c.fillStyle = '#c02953';
@@ -103,7 +103,33 @@ function cake(b, z) {
     b.cyl(0x824d44, x, 1.185, z, 0.009, 0.009, 0.06);
   }
 }
+function fir(b, shine, x, z, size) {
+  b.cyl(0x975341, x, .23 * size, z, .12 * size, .15 * size, .46 * size);
+  for (let k = 0; k < 3; k++) {
+    const y = (.67 + .43 * k) * size, r = (.72 - .13 * k) * size;
+    b.cyl([0x136048, 0x198056, 0x28a568][k], x, y, z, .04 * size, r, .94 * size, 18);
+    b.cyl(0xfff6eb, x, y + .19 * size, z, .06 * size, r * .69, .6 * size, 18);
+    for (let j = 0; j < 9; j++) {
+      const a = tau * (j + .5 * k) / 9;
+      const px = x + .84 * r * sin(a), pz = z + .84 * r * cos(a);
+      (j % 2 ? b : shine).ball(j % 2 ? berry : 0xffdb79, px, y - .30 * size, pz, .071 * size);
+    }
+  }
+  star(shine, x, 2.1 * size, z, .235 * size, 0xffcf4e);
+}
+
+function gifts(b, z) {
+  for (const [x, s, color, ribbon] of [[-.57,.44,0x168b68,cream],[.55,.53,0xf5ba59,berry],[0,.66,berry,gold]]) {
+    b.box(color, x, s * .43, z, s, s * .86, s, .055);
+    b.box(color, x, s * .81, z, s * 1.08, s * .21, s * 1.08, .035);
+    b.box(ribbon, x, s * .47, z, s * .19, s * .94, s * 1.1, .012);
+    for (const side of [-1, 1])
+      b.hoop(ribbon, x + side * .14 * s, s * 1.05, z, s * .125, .032, [0, 0, 0]);
+  }
+}
+
 export function buildStage(world, plan, lang, reduced, small) {
+  const winter = lang === 'carols';
   const { rows, edge } = plan;
   const b = new Parts(),
     shine = new Parts(),
@@ -134,10 +160,12 @@ export function buildStage(world, plan, lang, reduced, small) {
   b.cyl(cream, 0, 0.462, 0.09, 0.93, 0.945, 0.059, 48);
   b.cyl(gold, 0, 0.335, 0.09, 0.983, 0.983, 0.045, 48);
   const cakeZ = 2.53;
-  cake(b, cakeZ);
-  b.box(0x84284e, 0, height * 0.46, back - 0.68, 40, height + 32, 0.35);
+  if (winter) gifts(b, cakeZ);
+  else cake(b, cakeZ);
+  b.box(winter ? 0x073b38 : 0x84284e, 0, height * 0.46, back - 0.68, 40, height + 32, 0.35);
   for (let i = -23; i <= 23; i++) {
-    b.cyl(i % 2 ? 0xb33861 : 0xc64964, i * 0.64, height * 0.55, back - 0.59, 0.47, 0.47, height + 32, 16);
+    const color = winter ? (i % 2 ? 0x0a534b : 0x0c6053) : (i % 2 ? 0xb33861 : 0xc64964);
+    b.cyl(color, i * 0.64, height * 0.55, back - 0.59, 0.47, 0.47, height + 32, 16);
   }
   for (let i = -9; i <= 9; i++) {
     const x = (i * radius) / 8;
@@ -145,7 +173,10 @@ export function buildStage(world, plan, lang, reduced, small) {
     b.ball(gold, x, height + 0.35, back + 0.04, 0.083);
   }
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 7; i++) {
+    if (winter) {
+      fir(b, shine, s * (radius + .13), .8, 1.08 + .08 * rows);
+      fir(b, shine, s * (radius - .36), 2.02, .64);
+    } else for (let i = 0; i < 7; i++) {
       const x = s * (radius + 0.25 + (i % 2 ? 0.26 : -0.26) - Math.max(0, i - 4) * 0.275),
         y = height * (0.33 + i * 0.104),
         z = back + 0.29;
@@ -197,7 +228,7 @@ export function buildStage(world, plan, lang, reduced, small) {
   b.finish(world, clay, false, false);
   shine.finish(world, new T.MeshBasicMaterial({ vertexColors: true }), false, false);
   const light = put(world, new T.PointLight(0xffab35, 1.5, 2.55), 0, 1.49, cakeZ);
-  const flames = [-1, 0, 1].map((i) => {
+  const flames = winter ? [] : [-1, 0, 1].map((i) => {
     const part = new Parts();
     part.ball(0xff8622, 0, 0.088, 0, 0.064, 0.12, 0.064, 12);
     part.ball(0xfff693, 0, 0.07, 0.035, 0.049, 0.085, 0.047, 12);
@@ -212,9 +243,10 @@ export function buildStage(world, plan, lang, reduced, small) {
   const count = reduced ? 16 : small ? 64 : 144;
   const spark = new Parts();
   star(spark, 0, 0, 0, 0.088, 0xffffff);
-  const flakes = [new T.BoxGeometry(0.062, 0.14, 0.013), spark.geo()].map((g, j) => {
+  const shapes = winter ? [new T.SphereGeometry(.035, 6, 4)] : [new T.BoxGeometry(0.062, 0.14, 0.013), spark.geo()];
+  const flakes = shapes.map((g, j) => {
     const mesh = new T.InstancedMesh(g, new T.MeshBasicMaterial(), j ? Math.ceil(count / 4) : count);
-    for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, new T.Color(j ? 0xffd949 : sweets[i % 6]));
+    for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, new T.Color(winter ? 0xfff8e8 : j ? 0xffd949 : sweets[i % 6]));
     mesh.frustumCulled = false;
     world.add(mesh);
     return mesh;
@@ -229,19 +261,20 @@ export function buildStage(world, plan, lang, reduced, small) {
     bottom: -1.39,
     cake: new T.Vector3(0, 0.62, cakeZ),
     animate(t, after) {
-      light.visible = after < 0;
+      light.visible = !winter && after < 0;
       flames.forEach((m, i) => {
         m.visible = light.visible;
         m.scale.y = 1 + 0.15 * sin(t * 11 + i);
         m.rotation.z = 0.21 * sin(t * 7 + i * 0.8);
       });
       for (const [j, m] of flakes.entries()) {
-        m.visible = after >= 0;
+        m.visible = winter ? !reduced : after >= 0;
         if (!m.visible) continue;
         for (let i = 0; i < m.count; i++) {
           const x = (2 * ((i * 0.618 + j * 0.13) % 1) - 1) * (radius + 1);
-          const y = height + 2 - ((after * (1.6 + (i % 6) * 0.32) - (i % 9) * 0.22) % (height + 3));
-          temp.position.set(x + 0.25 * sin(t * 3 + i), y, 2.2 + (i % 4) * 0.18);
+          const y = winter ? height + 5 - ((t * (.37 + .073 * (i % 5)) + i * 3.39) % (height + 10))
+            : height + 2 - ((after * (1.6 + (i % 6) * 0.32) - (i % 9) * 0.22) % (height + 3));
+          temp.position.set(x + 0.25 * sin(t * (winter ? .81 : 3) + i), y, winter && i % 4 ? back + .14 : 2.2 + (i % 4) * 0.18);
           temp.rotation.set(j ? 0.12 : t * 3 + i, i * 0.1 + t * (j ? 0.4 : 2), i + t * 1.8);
           temp.updateMatrix();
           m.setMatrixAt(i, temp.matrix);
