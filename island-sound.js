@@ -169,7 +169,7 @@ export function createSound(enabled) {
     if ((!ctx && !mediaOnly) || !on || away || solo !== inShow) return false;
     if (listening && name !== 'meow') return false;
     const voice = name === 'meow' || name === 'sing';
-    const key = voice ? voiceKey(index) : cues[name];
+    const key = voice ? voiceKey(index) : Object.hasOwn(cues, name) ? cues[name] : null;
     if (!key) return false;
     const now = performance.now();
     if (!voice && now - (last.get(name) ?? -Infinity) < (name === 'record' ? 710 : 105)) return false;

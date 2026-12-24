@@ -66,6 +66,17 @@ function harness(t) {
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('未知音效和無效的貓咪編號不下載音檔', async t => {
+  const { sound, files } = harness(t);
+  sound.unlock();
+  await settle();
+  const before = files.slice();
+  for (const [name, index] of [['toString'], ['unknown'], ['meow', -1], ['meow', '1'], ['sing', 100]]) {
+    assert.equal(await sound.play(name, index), false);
+  }
+  assert.deepEqual(files, before);
+});
+
 test('先觸碰才載入，連點保留最後一聲，背景靜音，返回不重複，合唱時阻擋遊戲音效', async t => {
   const { sound, doc, files, waiting, active } = harness(t);
   sound.scene('park1');

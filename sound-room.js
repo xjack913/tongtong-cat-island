@@ -8,7 +8,7 @@ export function soundRoom({ cats, owned, sound, stopSpeaking, toggle, adopt }) {
   button.setAttribute('aria-haspopup', 'dialog');
   button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 19V16a12 12 0 0 1 24 0v3"/><rect x="3" y="16" width="6" height="10" rx="3" fill="currentColor"/><rect x="23" y="16" width="6" height="10" rx="3" fill="currentColor"/>
-    <path d="M11 14l1-4 3 3h2l3-3 1 4M12 18v1m8-1v1m-6 4q2 2 4 0"/></svg><span>聽貓叫</span>`;
+    <path d="M11 14l1-4 3 3h2l3-3 1 4M12 18v1m8-1v1m-6 4q2 2 4 0"/></svg><span class="tool__label">聽貓叫</span>`;
   const master = document.getElementById('sound-toggle');
   master.before(button);
   const panel = document.createElement('dialog');

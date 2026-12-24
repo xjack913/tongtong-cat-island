@@ -1,5 +1,5 @@
 /* Leave the scores and every touch target their own space on portrait tablets. */
-@media (min-width: 700px) and (max-width: 1019px) {
+@media (min-width: 700px) and (max-width: 1179px) {
   .mini-board {
     width: clamp(200px, 28vw, 242px);
     padding-inline: 11px;
@@ -46,6 +46,15 @@
   .hud .toolbar {
     margin-top: 5px;
   }
+}
+/* 徽章不佔工具列的第七個位置，最窄螢幕保留六個 44px 觸控區。 */
+@media (max-width: 359px) {
+  .hud .toolbar { gap: 4px; margin-top: 16px; }
+  .toolbar .sticker { width: 44px; }
+  #profile-open { position: relative; }
+  #profile-badge { position: absolute; right: -4px; top: -7px; }
+  .hud .plate__name { font-size: 16px; }
+  .hud .stamp { width: 32px; height: 32px; }
 }
 /* At the widest zoom on a phone, keep the full scores in the top panel
    and reveal the ruler numbers again when entering a jump island. */

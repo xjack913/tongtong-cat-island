@@ -1,5 +1,5 @@
-import { createSound } from './island-sound.js';
-import { soundRoom } from './sound-room.js?v=owned-1';
+import { createSound } from './island-sound.js?v=2.1';
+import { soundRoom } from './sound-room.js?v=2.1';
 // 桐桐貓貓島：串起 3D 場景、跳臺大按鈕、表演區按鈕、貓貓日記、學習數學島改作業、排行榜與卡片。所有資料文字一律用 textContent。
 import {
   LEVELS, LEVEL_KEYS, PERFECT, TRICKS, DIARY_MAX, makeCats, personality, sanitizeRecords, sanitizeDiaries, composeDiary, dateText,
@@ -30,7 +30,7 @@ const LOCAL_HOST = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 const PREVIEW_CASE = ['rawcdn.githack.com', 'raw.githack.com'].includes(location.hostname) || LOCAL_HOST
   ? new URLSearchParams(location.search).get('go-preview') : null;
 const PREVIEW_CATS = { '0': 0, '7': 7, '8': 8, '40': 40, win: 8 };
-// Only the isolated static preview build enables the disposable choir fixture.
+// 只有靜態試玩包會開啟固定島民。正式站的網址參數不能切換存檔。
 const CHOIR_TEST = false;
 const SOUND_TEST = false;
 const SANDBOX = CHOIR_TEST || SOUND_TEST;
@@ -1434,7 +1434,7 @@ function start(hotData = {}, ownsStore = false) {
       $('birthday').focus({ preventScroll: true });
     }, { once: true });
     try {
-      const [{ openChoir }] = await Promise.all([import('./choir/show.js'), styled]);
+      const [{ openChoir }] = await Promise.all([import('./choir/show.js?v=2.1'), styled]);
       if (pending.signal.aborted) return;
       if (focus !== 'stage' || !opened('stage') || $('stage-dock').hidden) return finish();
       loading.remove();
@@ -1608,6 +1608,8 @@ function start(hotData = {}, ownsStore = false) {
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) => jumpBtn.addEventListener(type, releaseJump));
   jumpBtn.addEventListener('contextmenu', (event) => event.preventDefault());
   document.addEventListener('keydown', (event) => {
+    // 試聽按鈕的空白鍵、Enter 都只操作試聽，不可向底下的跳臺扣電。
+    if ($('sound-room')?.open || document.activeElement?.id === 'sound-room-open') return;
     if ((event.code === 'Space' || event.code === 'Enter') && !$('dock').hidden && !event.repeat) {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT') return;
@@ -2996,7 +2998,7 @@ function start(hotData = {}, ownsStore = false) {
     homeAfterProfile = true;
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || $('sound-room')?.open) return;
     if (birthday) return leaveBirthday();
     if ($('report-card').hidden) closeCards();
     else closeReport();
@@ -3547,17 +3549,21 @@ function start(hotData = {}, ownsStore = false) {
   // 第一次來先看故事，看完問名字和樣子；再來就直接回到島主之家，先聽最近的新鮮事
   // 關掉網頁的時候貓已經帶回來了，打開就先搬上島
   checkArrival();
-  if (SOUND_TEST) {
+  if (!CHOIR_TEST) {
     refreshVoices = soundRoom({
       cats, owned, sound, stopSpeaking,
       toggle: () => $('sound-toggle').click(),
       adopt: () => goIsland('adopt'),
     });
+  }
+  if (SOUND_TEST) {
     const tryAdopt = new URLSearchParams(location.search).get('island') === 'adopt';
     goIsland(tryAdopt || starterMode() ? 'adopt' : 'overview', true, true);
   } else if (CHOIR_TEST) {
-    const picker = $('choir-count');
-    picker.hidden = false;
+    const picker = el('select');
+    picker.id = 'choir-count';
+    picker.setAttribute('aria-label', '試玩貓咪數量');
+    $('app').append(picker);
     const count = owned().length;
     const choices = new Set([0, ...Array.from({ length: 12 }, (_, i) => i + 3), 34, 35, 50, 100, count]);
     for (const n of [...choices].sort((a, b) => a - b)) picker.add(new Option(n + ' 隻', n));
@@ -3640,12 +3646,12 @@ async function prepareIsland() {
   else boot(hot?.data ?? {});
 }
 // 舊首頁若載入新版主程式，先更新頁面再啟動，避免讀寫存檔後才發現缺少新介面。
-if ($('birthday') && $('learn-units')) {
+if ($('birthday') && $('learn-units') && $('sound-21')) {
   prepareIsland();
 } else {
   const url = new URL(location.href);
-  if (url.searchParams.get('island-version') !== 'homework-1') {
-    url.searchParams.set('island-version', 'homework-1');
+  if (url.searchParams.get('island-version') !== 'sound-21') {
+    url.searchParams.set('island-version', 'sound-21');
     location.replace(url.href);
   } else {
     $('gather').textContent = '貓貓島更新中，請稍後重新整理';
