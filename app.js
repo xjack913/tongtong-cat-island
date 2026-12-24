@@ -1,3 +1,5 @@
+import { createSound } from './island-sound.js';
+import { soundRoom } from './sound-room.js';
 // 桐桐貓貓島：串起 3D 場景、跳臺大按鈕、表演區按鈕、貓貓日記、學習數學島改作業、排行榜與卡片。所有資料文字一律用 textContent。
 import {
   LEVELS, LEVEL_KEYS, PERFECT, TRICKS, DIARY_MAX, makeCats, personality, sanitizeRecords, sanitizeDiaries, composeDiary, dateText,
@@ -30,10 +32,12 @@ const PREVIEW_CASE = ['rawcdn.githack.com', 'raw.githack.com'].includes(location
 const PREVIEW_CATS = { '0': 0, '7': 7, '8': 8, '40': 40, win: 8 };
 // Only the isolated static preview build enables the disposable choir fixture.
 const CHOIR_TEST = false;
-const PREVIEW = CHOIR_TEST || Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
-const testCount = CHOIR_TEST ? Number(new URLSearchParams(location.search).get('cats') ?? 8) : null;
+const SOUND_TEST = false;
+const SANDBOX = CHOIR_TEST || SOUND_TEST;
+const PREVIEW = SANDBOX || Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
+const testCount = SANDBOX ? Number(new URLSearchParams(location.search).get('cats') ?? (SOUND_TEST ? 50 : 8)) : null;
 const LEGACY_STORE_KEY = 'tong-cat-island-v1';
-const STORE_KEY = CHOIR_TEST ? 'choir-sandbox' : PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
+const STORE_KEY = SANDBOX ? 'choir-sandbox' : PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
 const RING = 2 * Math.PI * 54;
 const NAV = [
   { id: 'park1', label: '島主之家' },
@@ -106,16 +110,16 @@ const SYNC_DELAY = 20000;
 
 // GA4 玩法事件：只有 tong.xjack.tw 會載 GA（ga.js），其他地方沒有 gtag 就什麼都不做
 function track(name, params = {}) {
-  if (!CHOIR_TEST && typeof window.gtag === 'function') window.gtag('event', name, params);
+  if (!SANDBOX && typeof window.gtag === 'function') window.gtag('event', name, params);
 }
 
 function readStore() {
-  if (CHOIR_TEST) {
+  if (SANDBOX) {
     const n = Number.isInteger(testCount) && testCount >= 0 && testCount <= 100 ? testCount : 8;
     return {
       adoptV: 1, storySeen: true, bridgeSeen: true,
       introduced: Object.keys(UNLOCK).filter(id => UNLOCK[id] <= n),
-      profile: { asked: true, avatar: 'girl', counts: { coinsIn: 100 }, adopted: Array.from({ length: n }, (_, i) => (i * 37 + 7) % 100) },
+      profile: { asked: true, avatar: 'girl', counts: { coinsIn: 100 }, adopted: Array.from({ length: n }, (_, i) => SOUND_TEST ? (i * 37) % 100 : (i * 37 + 7) % 100) },
     };
   }
   try {
@@ -145,7 +149,7 @@ function readStore() {
 }
 
 function writeStore(data) {
-  if (CHOIR_TEST) return true;
+  if (SANDBOX) return true;
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
     return true;
@@ -164,175 +168,7 @@ async function cardMatchKey(code) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// 音效全部用 Web Audio 現場合成，不載入任何檔案；要等使用者點過畫面才會出聲
-function createSound(enabled) {
-  let ctx = null;
-  let on = enabled;
-  let charge = null;
-  let solo = false;
-  function audio(force = false) {
-    if (!on && !force) return null;
-    if (!ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      try {
-        ctx = new AC();
-      } catch {
-        return null;
-      }
-    }
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
-    return ctx;
-  }
-  function tone(type, from, to, duration, gain = 0.18, delay = 0) {
-    const c = audio();
-    if (!c) return;
-    const t = c.currentTime + delay;
-    const osc = c.createOscillator();
-    const g = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, t);
-    osc.frequency.exponentialRampToValueAtTime(to, t + duration);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    osc.connect(g).connect(c.destination);
-    osc.start(t);
-    osc.stop(t + duration + 0.05);
-  }
-  const effects = {
-    boing() {
-      tone('sine', 150, 620, 0.32, 0.2);
-    },
-    land() {
-      tone('triangle', 240, 90, 0.2, 0.16);
-    },
-    record() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone('triangle', f, f * 1.01, 0.22, 0.14, i * 0.09));
-    },
-    spin() {
-      tone('sine', 280, 940, 0.55, 0.12);
-    },
-    wave() {
-      tone('triangle', 660, 700, 0.16, 0.13);
-      tone('triangle', 880, 930, 0.22, 0.13, 0.18);
-    },
-    sing() {
-      [783.99, 880, 987.77, 880, 783.99, 659.25].forEach((f, i) => tone('triangle', f, f * 1.015, 0.2, 0.12, i * 0.24));
-    },
-    whistle() {
-      tone('sine', 2100, 2300, 0.12, 0.1);
-      tone('sine', 2100, 2350, 0.16, 0.1, 0.19);
-    },
-    stamp() {
-      tone('sine', 230, 110, 0.16, 0.26);
-      tone('triangle', 900, 1350, 0.1, 0.07, 0.03);
-    },
-    pop() {
-      tone('sine', 420, 900, 0.12, 0.14);
-    },
-    // 吃東西：咬三口
-    munch() {
-      [0, 0.32, 0.64].forEach((d) => {
-        tone('square', 190, 120, 0.09, 0.07, d);
-        tone('triangle', 300, 160, 0.1, 0.1, d + 0.03);
-      });
-    },
-    // 喝東西：咕嚕三聲
-    gulp() {
-      [0, 0.34, 0.68].forEach((d) => tone('sine', 300, 560, 0.16, 0.16, d));
-    },
-    page() {
-      tone('triangle', 520, 700, 0.08, 0.06);
-    },
-    // 拍手：幾段很短的雜音
-    clap() {
-      const c = audio();
-      if (!c) return;
-      const length = Math.floor(c.sampleRate * 0.08);
-      const buffer = c.createBuffer(1, length, c.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
-      for (let k = 0; k < 6; k++) {
-        const t = c.currentTime + k * 0.12 + Math.random() * 0.03;
-        const src = c.createBufferSource();
-        src.buffer = buffer;
-        const filter = c.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.value = 1500 + Math.random() * 600;
-        filter.Q.value = 0.9;
-        const g = c.createGain();
-        g.gain.value = 0.45;
-        src.connect(filter).connect(g).connect(c.destination);
-        src.start(t);
-      }
-    },
-    meow() {
-      const c = audio();
-      if (!c) return;
-      const t = c.currentTime;
-      const pitch = 0.9 + Math.random() * 0.25;
-      const osc = c.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(470 * pitch, t);
-      osc.frequency.linearRampToValueAtTime(760 * pitch, t + 0.12);
-      osc.frequency.linearRampToValueAtTime(520 * pitch, t + 0.42);
-      const filter = c.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.Q.value = 3;
-      filter.frequency.setValueAtTime(900, t);
-      filter.frequency.linearRampToValueAtTime(1800, t + 0.1);
-      filter.frequency.linearRampToValueAtTime(800, t + 0.42);
-      const g = c.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.3, t + 0.05);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
-      osc.connect(filter).connect(g).connect(c.destination);
-      osc.start(t);
-      osc.stop(t + 0.5);
-    },
-  };
-  return {
-    get on() {
-      return on;
-    },
-    set(value) {
-      on = value;
-      if (!on) this.stopCharge();
-    },
-    solo(active) { solo = active; },
-    unlock(force = false) {
-      return audio(force);
-    },
-    play(name) {
-      if (!solo && on && effects[name]) effects[name]();
-    },
-    startCharge() {
-      const c = audio();
-      if (!c) return;
-      this.stopCharge();
-      const osc = c.createOscillator();
-      const gain = c.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 180;
-      gain.gain.value = 0.05;
-      osc.connect(gain).connect(c.destination);
-      osc.start();
-      charge = { osc, gain };
-    },
-    updateCharge(level) {
-      if (charge && ctx) charge.osc.frequency.setTargetAtTime(180 + level * 520, ctx.currentTime, 0.03);
-    },
-    stopCharge() {
-      if (!charge || !ctx) return;
-      const { osc, gain } = charge;
-      gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03);
-      osc.stop(ctx.currentTime + 0.15);
-      charge = null;
-    },
-  };
-}
-
+// 音效全部由 island-sound.js 管理，與存檔及玩法分離。
 function start(hotData = {}, ownsStore = false) {
   const cats = makeCats();
   const stored = readStore();
@@ -389,7 +225,7 @@ function start(hotData = {}, ownsStore = false) {
   if (match && !match.result && match.moves.length % 2) match = null;
   let parkedMatches = { ...stored.goParked };
   // 升級前就達標的徽章直接給，不用一次跳一大串提示
-  if (!hadProfile) award(profile, dayKey());
+  if (!hadProfile || SOUND_TEST) award(profile, dayKey());
   // 上次來是哪一天，回到島主之家時才知道有哪些新公告；markDay 會把它換成今天，要先記下來
   const previousDay = hadProfile ? profile.lastDay : '';
   markDay(profile, dayKey());
@@ -512,8 +348,8 @@ function start(hotData = {}, ownsStore = false) {
     reducedMotion,
     hooks: {
       onJump,
-      sound(name, islandId) {
-        if (name === 'meow' || islandId === focus || (name === 'whistle' && followingCoach)) sound.play(name);
+      sound(name, islandId, index) {
+        if (name === 'meow' || islandId === focus || (name === 'whistle' && followingCoach)) sound.play(name, index);
       },
       // 貓今天做過的事先記著，等牠去日記區寫
       event(index, data) {
@@ -737,7 +573,9 @@ function start(hotData = {}, ownsStore = false) {
     }[next.error];
     // 島主和貓的回合同時存下，切到別的島也不會留下正在等待的動作。
     if (!next.result) next = addMove(next, catMove(next));
-    return commitMatch(next, { reward: next.result === 'win' ? WIN_COINS : 0 });
+    const error = commitMatch(next, { reward: next.result === 'win' ? WIN_COINS : 0 });
+    if (!error && Number.isInteger(point) && point >= 0) sound.play('stone');
+    return error;
   }
   wallet.addEventListener('click', () => {
     if (focus === 'shop' && $('shop-card').hidden) openShop();
@@ -786,7 +624,7 @@ function start(hotData = {}, ownsStore = false) {
       else if (result.reason === 'full') shopSay('電是滿的，現在不用買東西。');
       return;
     }
-    sound.play('pop');
+    sound.play('coins');
     sound.play(item.verb === '吃' ? 'munch' : 'gulp');
     scene.shopSay(`${item.name}來了！`, true);
     // 島主當場吃掉、喝掉；商品的圖也被咬幾口
@@ -923,7 +761,7 @@ function start(hotData = {}, ownsStore = false) {
   // 名字會出現在哪裡都由這裡換：工具列、招牌下面、改作業的標題、排行榜的說明
   function applyName() {
     $('profile-label').textContent = profile.name || '島主卡';
-    $('plate-sub').textContent = CHOIR_TEST ? '試玩・' + owned().length + ' 隻貓' : PREVIEW ? '圍棋測試・' + PREVIEW_CATS[PREVIEW_CASE] + ' 隻貓'
+    $('plate-sub').textContent = SOUND_TEST ? '2.1 試玩・' + owned().length + ' 隻貓' : CHOIR_TEST ? '試玩・' + owned().length + ' 隻貓' : PREVIEW ? '圍棋測試・' + PREVIEW_CATS[PREVIEW_CASE] + ' 隻貓'
       : profile.name ? `島主：${profile.name}` : '領養貓貓，一起玩的島';
     scene.setOwnerName(who());
     scene.setOwnerLook(profile.avatar);
@@ -1402,7 +1240,10 @@ function start(hotData = {}, ownsStore = false) {
   });
   // 離開頁面時把還沒送的補送出去
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) syncNow({ keepalive: true });
+    if (document.hidden) {
+      stopSpeaking();
+      syncNow({ keepalive: true });
+    }
   });
   window.addEventListener('pagehide', () => syncNow({ keepalive: true }));
 
@@ -1618,6 +1459,8 @@ function start(hotData = {}, ownsStore = false) {
     leaveBirthday();
     closeCards();
     focus = id;
+    sound.scene(id);
+    if (!quiet && id === 'park1') sound.play('door');
     if (!auto) track('island_view', { island: id });
     // 還沒開放的島：鏡頭飛過去看，跳出「還要幾隻貓」的卡片，不能玩
     if (!opened(id)) {
@@ -2074,14 +1917,16 @@ function start(hotData = {}, ownsStore = false) {
     owner.label.textContent = on ? '停下來' : owner.idle;
   }
   function stopSpeaking() {
+    sound.reading(false);
     speechToken += 1;
     if (synth && (synth.speaking || synth.pending)) synth.cancel();
     markReader(speaking, false);
     speaking = null;
   }
   function speak(text, owner = null) {
-    if (!synth) return;
+    if (!synth || !sound.on) return;
     stopSpeaking();
+    sound.reading(true);
     const token = speechToken;
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = 'zh-TW';
@@ -2091,6 +1936,7 @@ function start(hotData = {}, ownsStore = false) {
     speech.pitch = 1.1;
     const done = () => {
       if (token !== speechToken) return;
+      sound.reading(false);
       markReader(speaking, false);
       speaking = null;
     };
@@ -2135,7 +1981,7 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   function followCoach() {
-    focus = 'coach';
+    focus = 'coach'; sound.scene(focus);
     setJumpDock(false);
     $('stage-dock').hidden = true;
     $('race-dock').hidden = true;
@@ -2157,7 +2003,7 @@ function start(hotData = {}, ownsStore = false) {
     if (followingCoach) {
       scene.clearFollow();
       followingCoach = false;
-      focus = 'free';
+      focus = 'free'; sound.scene(focus);
       updateNav();
       renderCoach();
     } else {
@@ -2631,7 +2477,10 @@ function start(hotData = {}, ownsStore = false) {
   function adoptItem(index, button) {
     const cat = cats[index];
     const li = el('li', 'shop-item adopt-item');
-    const face = el('span', 'cat-swatch adopt-face');
+    const face = el('button', 'cat-swatch adopt-face');
+    face.type = 'button';
+    face.setAttribute('aria-label', '聽' + cat.name + '的聲音');
+    face.addEventListener('click', () => { sound.unlock(); sound.play('meow', index); });
     setCatPortrait(face, cat);
     const info = el('div');
     info.append(el('p', 'adopt-item__name', cat.name), el('p', 'adopt-item__about', `${cat.coat.label}，${personality(cat)}`));
@@ -2722,10 +2571,11 @@ function start(hotData = {}, ownsStore = false) {
     starter.cats.forEach((index) => adoptCat(profile, index));
     const names = starter.cats.map((i) => cats[i].name);
     starter.cats.forEach((index) => scene.arrive(index));
+    sound.play('box');
+    sound.play('meow', starter.cats[0]);
     starter = null;
     afterStarter = true;
     newsLog = recordNews(newsLog, dayKey(), `${names.join('、')}搬來島上了，是島上的第一批貓貓！`);
-    sound.play('record');
     scene.adoptSay('好好照顧牠們喔！', true);
     track('adopt_start', { what: names.join('、') });
     tallied();
@@ -2775,7 +2625,7 @@ function start(hotData = {}, ownsStore = false) {
     bump(profile, 'coinsOut', price);
     pending = { cat: index, at: Date.now() };
     walletPop(`小魚金幣 －${price}`, true);
-    sound.play('stamp');
+    sound.play('coins');
     scene.adoptSay(`我去帶${cats[index].name}回來！`, true);
     track('adopt', { what: cats[index].name });
     tallied();
@@ -2806,7 +2656,8 @@ function start(hotData = {}, ownsStore = false) {
     scene.arrive(index);
     newsLog = recordNews(newsLog, dayKey(), `${cats[index].name}搬來島上了，現在島上有 ${owned().length} 隻貓。`);
     const announce = () => {
-      sound.play('record');
+      sound.play('box');
+      sound.play('meow', index);
       showToast(`${cats[index].name}搬來島上了！`, '假扮成貓的人把牠帶回來了');
     };
     if (birthday) birthday.signal.addEventListener('abort', announce, { once: true });
@@ -3177,6 +3028,7 @@ function start(hotData = {}, ownsStore = false) {
   $('sound-toggle').addEventListener('click', () => {
     sound.set(!sound.on);
     if (sound.on) sound.unlock();
+    else stopSpeaking();
     soundUi();
     save();
   });
@@ -3323,7 +3175,7 @@ function start(hotData = {}, ownsStore = false) {
       save();
     }
     closeCards();
-    focus = 'owner';
+    focus = 'owner'; sound.scene(focus);
     followingCoach = false;
     ownerJumping = false;
     ownerOnStage = false;
@@ -3343,7 +3195,17 @@ function start(hotData = {}, ownsStore = false) {
 
   function chatSay(text) {
     $('chat-line').textContent = text;
-    speak(text);
+    stopSpeaking();
+    const token = speechToken;
+    const started = performance.now();
+    // 先讓貓打招呼，再唸對話。換卡或關閉聲音就取消這一句。
+    function readAfterGreeting() {
+      if (speechToken !== token || document.hidden || !sound.on) return;
+      if (sound.meowing && performance.now() - started < 2300) {
+        setTimeout(readAfterGreeting, 80);
+      } else speak(text);
+    }
+    readAfterGreeting();
   }
 
   function openChat(index, via) {
@@ -3369,6 +3231,7 @@ function start(hotData = {}, ownsStore = false) {
   $('chat-pet').addEventListener('click', () => {
     if (chatIndex === null) return;
     scene.chatPet();
+    sound.play('purr');
     chatSay(chatPet(Math.random()));
   });
   $('chat-doing').addEventListener('click', () => {
@@ -3457,9 +3320,9 @@ function start(hotData = {}, ownsStore = false) {
     if (openCatIndex === null) return;
     if (scene.focusId === 'follow' && !followingCoach) {
       scene.clearFollow();
-      focus = 'free';
+      focus = 'free'; sound.scene(focus);
     } else {
-      focus = 'follow';
+      focus = 'follow'; sound.scene(focus);
       followingCoach = false;
       setJumpDock(false);
       $('stage-dock').hidden = true;
@@ -3622,6 +3485,7 @@ function start(hotData = {}, ownsStore = false) {
     else if (pick.type === 'teacher' || pick.type === 'podium') atLearn(openLearn);
     else if (pick.type === 'board') atLearn(openLesson);
     else if (pick.type === 'box') {
+      sound.play('box');
       const hiding = scene.peekBox(pick.spot);
       track('box_peek', { result: hiding !== null ? 'found' : 'empty' });
       if (hiding !== null) {
@@ -3664,7 +3528,10 @@ function start(hotData = {}, ownsStore = false) {
     measureBottom();
     if(LEVELS[focus]&&!$('dock').hidden)scene.focus(focus,insets());
   });
-  document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
+  // 每次手勢都允許 Safari 從來電、鎖屏或背景中恢復。
+  for (const event of ['pointerdown', 'touchend', 'keydown']) {
+    document.addEventListener(event, () => sound.unlock(), { passive: true, capture: true });
+  }
 
   refreshBoards();
   updateNav();
@@ -3681,7 +3548,7 @@ function start(hotData = {}, ownsStore = false) {
   // 第一次來先看故事，看完問名字和樣子；再來就直接回到島主之家，先聽最近的新鮮事
   // 關掉網頁的時候貓已經帶回來了，打開就先搬上島
   checkArrival();
-  if (CHOIR_TEST) {
+  if (SANDBOX) {
     const picker = $('choir-count');
     picker.hidden = false;
     const count = owned().length;
@@ -3691,7 +3558,10 @@ function start(hotData = {}, ownsStore = false) {
     picker.onchange = () => location.search = '?cats=' + picker.value;
     const tryAdopt = new URLSearchParams(location.search).get('island') === 'adopt';
     const startIsland = tryAdopt || !opened('stage') ? 'adopt' : count === UNLOCK.track ? 'track' : 'stage';
-    goIsland(startIsland, true, true);
+    if (SOUND_TEST) {
+      soundRoom({ cats, sound, picker, stopSpeaking, toggle: () => $('sound-toggle').click() });
+      goIsland(tryAdopt || count === 0 ? 'adopt' : 'overview', true, true);
+    } else goIsland(startIsland, true, true);
   } else if (!storySeen) {
     openStory();
   } else if (!bridgeSeen) {
@@ -3707,7 +3577,7 @@ function start(hotData = {}, ownsStore = false) {
     if (opened('go') && !introduced.includes('go')) introduceIslands(0);
   }
   tallied();
-  if (!CHOIR_TEST) initWeatherControls({ $, scene, closeCards, preview: PREVIEW, storeKey: STORE_KEY + ':weather-city' });
+  if (!SANDBOX) initWeatherControls({ $, scene, closeCards, preview: PREVIEW, storeKey: STORE_KEY + ':weather-city' });
   // 有暗號就先對一次雲端；有名字還沒有暗號（連不上或舊版取的名字）就補開一張
   if (profile.cloud.code) syncNow({ force: true });
   else if (profile.name) linkCloud();
@@ -3715,6 +3585,7 @@ function start(hotData = {}, ownsStore = false) {
 
 // 一個存檔只有一個遊戲分頁寫入。第二個分頁等待，取得鎖後才讀取當下的存檔。
 function boot(hotData) {
+  if (SOUND_TEST) return start({}, true);
   if (CHOIR_TEST || !navigator.locks) {
     start(hotData);
     return;

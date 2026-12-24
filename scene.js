@@ -2682,7 +2682,7 @@ export function createScene(container, { models, cats: catData, present = null, 
     audienceCats().forEach((c) => {
       c.doing = `在表演區看${cat.name}${label}`;
     });
-    if (hooks.sound) hooks.sound(name === 'flip' ? 'boing' : name, 'stage');
+    if (hooks.sound) hooks.sound(name === 'flip' ? 'boing' : name, 'stage', cat.index);
   }
 
   function leaveStage(cat) {
@@ -5710,7 +5710,7 @@ export function createScene(container, { models, cats: catData, present = null, 
     bubble.position.set(0, 0.85, 0);
     cat.model.root.add(bubble);
     transient.push({ object: bubble, until: clock.elapsedTime + 1.6 });
-    if (hooks.sound) hooks.sound('meow', null);
+    if (hooks.sound) hooks.sound('meow', null, index);
   }
 
   // app 給的成績摘要：冠軍（前三名的貓）、每座跳臺最高紀錄、看板前五名

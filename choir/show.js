@@ -168,6 +168,7 @@ export function openChoir({ scene, sound, cats, owned, avatar, signal, finish, t
       });
     }
     if (frame.photo) {
+      sound.play('confetti', null, true);
       phase = 'saving';
       caption('');
       const current = request;
@@ -192,6 +193,7 @@ export function openChoir({ scene, sound, cats, owned, avatar, signal, finish, t
     sound.unlock(true);
     phase = 'cheer';
     finale.blow(now());
+    sound.play('blow', null, true);
     $('cake').hidden = true;
     if (ctx) cheers = cheer(ctx, sound.on);
     else {
