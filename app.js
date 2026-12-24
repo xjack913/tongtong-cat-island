@@ -1,5 +1,5 @@
-import { createSound } from './island-sound.js?v=2.1';
-import { soundRoom } from './sound-room.js?v=2.1';
+import { createSound } from './island-sound.js?v=carols-1';
+import { soundRoom } from './sound-room.js?v=carols-1';
 // 桐桐貓貓島：串起 3D 場景、跳臺大按鈕、表演區按鈕、貓貓日記、學習數學島改作業、排行榜與卡片。所有資料文字一律用 textContent。
 import {
   LEVELS, LEVEL_KEYS, PERFECT, TRICKS, DIARY_MAX, makeCats, personality, sanitizeRecords, sanitizeDiaries, composeDiary, dateText,
@@ -83,7 +83,7 @@ const ISLAND_INTRO = {
   high: '這是最高的跳臺，能量條跑很快，看準最滿的時候再放開。玩一次要 10 個電。',
   rank: '看看哪隻貓跳最高、跑最快。跳最高的前三名，還會站上頒獎臺。',
   park2: '池子裡有錦鯉游來游去，貓貓最愛坐在池邊看魚，跳累了也會來這裡發呆。',
-  stage: '可以叫臺上的貓轉圈圈、揮手、翻跟斗，也可以和全島的貓一起唱生日快樂歌！',
+  stage: '可以叫臺上的貓轉圈圈、揮手、翻跟斗，和貓貓一起唱生日快樂歌，還能聽耶誕合唱！',
   track: '七隻貓各站一條跑道，到齊了按「開始比賽」就開跑。島主也可以一起跑！',
 };
 const ISLAND_NAME = Object.fromEntries(ISLANDS.map((island) => [island.id, island.name]));
@@ -186,7 +186,7 @@ function start(hotData = {}, ownsStore = false) {
   let jumpCount = records.reduce((max, r) => Math.max(max, r.at), 0);
   // 跑步比賽的成績：每隻貓跑最快的那一次、第一名幾次（「重新比一次」會跟跳高一起清掉）
   let raceBoard = sanitizeRaceBoard(hotData.raceBoard || stored.race, cats.length);
-  const sound = createSound(stored.sound !== false);
+  const sound = createSound(stored.sound !== false, carolUi);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let focus = 'overview';
   let rankLevel = 'all';
@@ -349,6 +349,7 @@ function start(hotData = {}, ownsStore = false) {
     reducedMotion,
     hooks: {
       onJump,
+      caroling: () => sound.caroling,
       sound(name, islandId, index) {
         if (name === 'meow' || islandId === focus || (name === 'whistle' && followingCoach)) sound.play(name, index);
       },
@@ -1401,6 +1402,23 @@ function start(hotData = {}, ownsStore = false) {
   // quiet：從島上的東西點過來的（例如點黑板），不用再跳學習數學島的提示
   // auto：程式自己帶過來的（重新打開網站回到島主之家），不算玩家按的，不送 GA
 
+  function carolUi(state) {
+    const active = ['loading', 'playing', 'paused'].includes(state);
+    const button = $('carols');
+    button.setAttribute('aria-pressed', String(active));
+    button.querySelector('strong').textContent = active ? '停止合唱' : '耶誕合唱';
+    button.querySelector('small').textContent = {
+      loading: '暖嗓中…', playing: '循環播放中', paused: '已暫停',
+    }[state] || '三首連播';
+    const stop = $('room-carols-stop');
+    if (stop) stop.hidden = !active;
+    if (state === 'muted') showToast('貓貓準備好了', sound.on ? '到「聽貓叫」把音樂調大一點' : '先打開島上的聲音喔！');
+    if (state === 'error') showToast('合唱沒播出來', '請再點一次耶誕合唱');
+  }
+  $('carols').onclick = () => {
+    if (!birthday && focus === 'stage' && opened('stage')) sound.toggleCarols();
+  };
+
   let birthday = null;
   function leaveBirthday() {
     birthday?.abort();
@@ -1722,7 +1740,8 @@ function start(hotData = {}, ownsStore = false) {
     if (view.performer !== null) who = view.ready ? `臺上是${cats[view.performer].name}！` : `${cats[view.performer].name}正在走上舞臺`;
     else if (view.waiting !== null) who = `${cats[view.waiting].name}準備上臺`;
     else who = '正在叫貓貓上臺…';
-    setText('stage-who', who);
+    const song = sound.carolTitle;
+    setText('stage-who', song ? '♫ 貓貓合唱團・' + song : who);
     const next = view.performer !== null && view.waiting !== null ? `，下一個是${cats[view.waiting].name}` : '';
     setText('stage-next', `臺下有 ${view.audience} 隻貓在看${next}`);
     const key = `${view.ready}|${view.trick}|${ownerOnStage}`;
@@ -3558,7 +3577,8 @@ function start(hotData = {}, ownsStore = false) {
   }
   if (SOUND_TEST) {
     const tryAdopt = new URLSearchParams(location.search).get('island') === 'adopt';
-    goIsland(tryAdopt || starterMode() ? 'adopt' : 'overview', true, true);
+    const tryStage = new URLSearchParams(location.search).get('island') === 'stage' && opened('stage');
+    goIsland(tryAdopt || starterMode() ? 'adopt' : tryStage ? 'stage' : 'overview', true, true);
   } else if (CHOIR_TEST) {
     const picker = el('select');
     picker.id = 'choir-count';
@@ -3646,12 +3666,12 @@ async function prepareIsland() {
   else boot(hot?.data ?? {});
 }
 // 舊首頁若載入新版主程式，先更新頁面再啟動，避免讀寫存檔後才發現缺少新介面。
-if ($('birthday') && $('learn-units') && $('sound-21')) {
+if ($('birthday') && $('learn-units') && $('sound-21') && $('carols')) {
   prepareIsland();
 } else {
   const url = new URL(location.href);
-  if (url.searchParams.get('island-version') !== 'sound-21') {
-    url.searchParams.set('island-version', 'sound-21');
+  if (url.searchParams.get('island-version') !== 'carols-1') {
+    url.searchParams.set('island-version', 'carols-1');
     location.replace(url.href);
   } else {
     $('gather').textContent = '貓貓島更新中，請稍後重新整理';

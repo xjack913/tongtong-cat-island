@@ -2734,6 +2734,10 @@ export function createScene(container, { models, cats: catData, present = null, 
       startTrick(cat, 'bow');
       return;
     }
+    if (show.user && hooks.caroling?.()) {
+      cat.pose = 'sing';
+      return;
+    }
     cat.nextTrick -= dt;
     if (cat.nextTrick <= 0) startTrick(cat, pickOne(TRICK_KEYS));
   }
@@ -4231,6 +4235,8 @@ export function createScene(container, { models, cats: catData, present = null, 
         if (cat.cheerT > 0) {
           cat.cheerT -= dt;
           cat.pose = cat.cheerT > 0 ? 'cheer' : cat.restPose;
+        } else if (cat.spot?.kind === 'audience') {
+          cat.pose = show.user && hooks.caroling?.() ? 'sing' : cat.restPose;
         }
         cat.timer -= dt;
         if (cat.timer <= 0) decide(cat);

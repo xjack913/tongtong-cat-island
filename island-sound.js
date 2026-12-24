@@ -24,11 +24,12 @@ const volumes = { land: .44, whistle: .27, boing: .48, pop: .58, stamp: .58, cla
   box: .56, coins: .56, stone: .64, purr: .58, record: .7, confetti: .72, page: .5 };
 
 // WebKit 只在手勢中解鎖。合唱團沿用同一個時鐘，靜音時仍能倒數及拍照。
-export function createSound(enabled) {
+export function createSound(enabled, onCarols = () => {}) {
   let ctx, bus, charge, island = 'overview', on = enabled, solo = false, reading = false;
   let away = document.hidden, epoch = 0, voiceTicket = 0, listening = false, loadingVoice = false;
   const cache = new Map(), pending = new Map(), live = new Map(), last = new Map();
   const layers = { nature: { level: .21 }, music: { level: .25 } };
+  let carols = null;
   let mediaOnly = false;
   const canPlay = () => (ctx || mediaOnly) && on && !away && !solo;
   const url = key => new URL('./audio/' + key + '.mp3', import.meta.url);
@@ -105,9 +106,71 @@ export function createSound(enabled) {
       if (layer.track?.media) layer.track.node.volume = volume(type);
       else if (layer.track) ramp(layer.track.gain, volume(type), .07);
     }
+    if (carols?.gain) ramp(carols.gain, volume('music'), .07);
+    else if (carols) carols.audio.volume = volume('music');
+  }
+  // 整組曲由同一個媒體元素串流循環，不把長音檔解碼放進島上短音效的快取。
+  function stopCarols(failed = false) {
+    const track = carols;
+    if (!track) return;
+    carols = null;
+    track.audio.onerror = track.audio.onseeked = null;
+    track.audio.pause();
+    track.audio.removeAttribute('src');
+    track.audio.load();
+    track.mix?.disconnect();
+    onCarols(failed ? 'error' : 'off');
+    background();
+  }
+  function syncCarols() {
+    const track = carols;
+    if (!track) return;
+    const play = canPlay() && layers.music.level > 0;
+    if (play === track.play) return;
+    track.play = play;
+    const turn = ++track.turn;
+    if (!play) {
+      track.audio.pause();
+      onCarols('paused');
+      return;
+    }
+    onCarols('loading');
+    track.audio.play().then(() => {
+      if (track === carols && turn === track.turn) onCarols('playing');
+    }, () => {
+      if (track === carols && turn === track.turn) stopCarols(true);
+    });
+  }
+  function toggleCarols() {
+    if (carols) return stopCarols();
+    if (!on || solo || away || !layers.music.level) return onCarols('muted');
+    unlock();
+    const audio = new Audio();
+    const track = carols = { audio, turn: 0 };
+    audio.loop = true;
+    // 有些 WebKit 在 loop 回到零秒時會一併暫停。手動靜音、切背景或離場不能重啟。
+    audio.onseeked = () => {
+      if (track === carols && track.play && audio.paused && audio.currentTime === 0) {
+        track.play = false;
+        syncCarols();
+      }
+    };
+    audio.onerror = () => { if (carols === track) stopCarols(true); };
+    if (ctx?.createMediaElementSource) {
+      try {
+        track.mix = ctx.createGain();
+        track.gain = track.mix.gain;
+        track.gain.value = 0;
+        ctx.createMediaElementSource(audio).connect(track.mix).connect(bus);
+      } catch { return stopCarols(true); }
+    }
+    audio.src = url('carols').href;
+    balance();
+    background();
   }
   function background() {
     const scene = soundscape(island);
+    if (carols) scene.music = null;
     for (const [type, layer] of Object.entries(layers)) {
       const key = canPlay() && layer.level > 0 ? scene[type] : null;
       if (layer.key === key) continue;
@@ -130,6 +193,7 @@ export function createSound(enabled) {
         ramp(layer.track.gain, volume(type), .28);
       });
     }
+    syncCarols();
   }
   function unlock(force = false) {
     if ((!on && !force) || away) return null;
@@ -204,6 +268,13 @@ export function createSound(enabled) {
   window.addEventListener('pagehide', () => visibility(true));
   window.addEventListener('pageshow', () => visibility(document.hidden));
   return {
+    toggleCarols, stopCarols,
+    get caroling() { return !!carols?.play && !carols.audio.paused && carols.audio.readyState >= 2; },
+    get carolTitle() {
+      if (!this.caroling) return '';
+      const t = carols.audio.currentTime;
+      return t < 84.268 ? '鈴兒響叮噹' : t < 198.936 ? '裝飾大廳' : '平安夜';
+    },
     get on() { return on; },
     get meowing() { return loadingVoice || [...live.values()].some(t => t.voice); },
     set(value) {

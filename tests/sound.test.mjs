@@ -32,7 +32,7 @@ test('全島、回家、操場共用三段配樂與兩個自然音場', () => {
   assert.deepEqual(soundscape('track'), { nature:'grove', music:'play' });
 });
 
-function harness(t) {
+function harness(t, onCarols) {
   const records = [], files = [], waiting = new Map();
   const doc = new EventTarget();
   doc.hidden = false;
@@ -60,11 +60,109 @@ function harness(t) {
   } });
   t.after(() => { delete globalThis.document; delete globalThis.window; globalThis.fetch = orig; });
   return {
-    sound: createSound(true), files, doc, waiting,
+    sound: createSound(true, onCarols), files, doc, waiting,
     active: () => records.filter(r => !r.off).map(r => r.buffer.key).sort(),
   };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
+
+function choir(t) {
+  const tracks = [], events = [];
+  globalThis.Audio = class {
+    constructor() { tracks.push(this); }
+    readyState = 4;
+    play() { this.paused = false; return this.wait?.promise ?? Promise.resolve(); }
+    pause() { this.paused = true; }
+    removeAttribute() { this.src = ''; }
+    load() {}
+  };
+  t.after(() => { delete globalThis.Audio; });
+  const result = harness(t, state => events.push(state));
+  result.sound.scene('stage');
+  result.sound.unlock();
+  return { ...result, tracks, events };
+}
+
+test('耶誕連播只在點選後啟動，跨島沿用同一首，生日、靜音與切背景暫停並原位接回', async t => {
+  const { sound, events, tracks, doc, active } = choir(t);
+  await settle();
+  assert.equal(tracks.length, 0);
+  assert.deepEqual(active(), ['coast', 'play']);
+  sound.toggleCarols();
+  await settle();
+  const [song] = tracks;
+  assert.match(song.src, /audio\/carols\.mp3$/);
+  assert.equal(song.loop, true);
+  assert.equal(events.at(-1), 'playing');
+  song.currentTime = 0;
+  song.pause();
+  song.onseeked();
+  assert.ok(!song.paused);
+  sound.solo(true);
+  song.onseeked();
+  assert.ok(song.paused);
+  sound.solo(false);
+  await settle();
+  assert.deepEqual(active(), ['coast']);
+  song.currentTime = 35;
+  sound.scene('home');
+  sound.level('music', .3);
+  sound.listening(true);
+  assert.equal(song.volume, .3 * .32);
+  sound.listening(false);
+  sound.reading(true);
+  assert.equal(song.volume, .3 * .18);
+  sound.reading(false);
+  assert.equal(song.volume, .3);
+  sound.solo(true);
+  assert.ok(song.paused);
+  sound.set(false);
+  sound.solo(false);
+  assert.ok(song.paused);
+  sound.set(true);
+  assert.ok(sound.caroling);
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(song.paused);
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(sound.caroling);
+  sound.level('music', 0);
+  assert.ok(song.paused);
+  sound.level('music', .1);
+  await settle();
+  assert.equal(song.currentTime, 35);
+  assert.equal(tracks.length, 1);
+  assert.deepEqual(active(), ['grove']);
+  sound.toggleCarols();
+  await settle();
+  assert.ok(song.paused);
+  assert.equal(events.at(-1), 'off');
+  assert.deepEqual(active(), ['grove', 'nap']);
+});
+
+test('耶誕靜音不偷開，舊播放失敗不打斷新歌，載入錯誤還原島上音樂', async t => {
+  const { sound, events, tracks, active } = choir(t);
+  sound.set(false);
+  sound.toggleCarols();
+  assert.equal(events.at(-1), 'muted');
+  assert.equal(tracks.length, 0);
+  sound.set(true);
+  sound.toggleCarols();
+  sound.solo(true);
+  const late = tracks[0].wait = Promise.withResolvers();
+  sound.solo(false);
+  sound.toggleCarols();
+  sound.toggleCarols();
+  late.reject(Error('cancelled'));
+  await settle();
+  assert.equal(events.at(-1), 'playing');
+  assert.ok(tracks[0].paused);
+  tracks[1].onerror();
+  await settle();
+  assert.equal(events.at(-1), 'error');
+  assert.deepEqual(active(), ['coast', 'play']);
+});
 
 test('未知音效和無效的貓咪編號不下載音檔', async t => {
   const { sound, files } = harness(t);

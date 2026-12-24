@@ -880,7 +880,7 @@
     "./logic.js": "./logic.js?v=islands-14",
     "./adopt-20h.js": "./adopt-20h.js?v=1",
     "./profile.js": "./profile.js?v=islands-14",
-    "./scene.js": "./scene.js?v=sound-21",
+    "./scene.js": "./scene.js?v=carols-1",
     "./map-labels.js": "./map-labels.js?v=toys-13",
     "./avatar.js": "./avatar.js?v=toys-13",
     "./weather-scene.js": "./weather-scene.js?v=toys-13",
@@ -907,6 +907,44 @@
 <style>
   #cancel-birthday {position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9999; box-shadow:0 0 0 100vmax #52254870; min-width:245px;}
   #birthday, #choir-count { font: bold 17px var(--round); border-radius: 24px; border: 3px solid white; padding: 10px 14px; background: #d73962; color: white; box-shadow: 0 4px #992048; min-height: 46px; margin-bottom: 5px; }
+  .stage-songs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .stage-songs button { display:flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap; }
+  .stage-songs #birthday, #carols { padding:5px 3px; font:bold clamp(14px,3.8vw,16px)/1.2 var(--round); }
+  .stage-songs i { font:normal 22px/1 var(--round); }
+  .stage-songs small { display:block; font:13px/1.2 var(--round); }
+  #carols, #sound-room #room-carols-stop { background:#10725b; color:white; border:3px solid white; border-radius:24px; box-shadow:0 4px #074635; min-height:46px; margin-bottom:5px; }
+  #carols[aria-pressed=true] { background:#fff0b3; color:#174d41; border-color:#10725b; }
+  #carols[aria-pressed=true] i { font-size:0; }
+  #carols[aria-pressed=true] i::before { content:'■'; font-size:20px; }
+  #sound-room #room-carols-stop { align-self:center; padding:0 18px; min-height:42px; flex:none; }
+  @media(min-width:700px) { #stage-dock { width:min(820px,100%); } }
+  @media(max-width:775px) {
+    #stage-dock .trick { width:58px; }
+    #stage-dock .trick__icon { width:48px; height:48px; }
+  }
+  @media(max-height:680px) and (max-width:699px) {
+    #stage-dock { padding:7px 10px; gap:6px; }
+    #stage-dock .dock__info { display:grid; grid-template-columns:1fr auto; align-items:center; }
+    #stage-dock .stage-songs { grid-column:1/-1; }
+    #stage-dock .dock__next { display:none; }
+    #stage-who { font-size:15px; }
+    #stage-owner { font-size:14px; padding:0 9px; min-height:36px; margin:0; }
+    #stage-dock .tricks { gap:3px; }
+    #stage-dock .trick__icon { width:40px; height:40px; }
+  }
+  @media(max-height:490px) and (min-width:570px) {
+    #stage-dock { display:flex; padding:6px 10px; gap:8px; }
+    #stage-dock .dock__info { flex:1; }
+    #stage-dock .tricks { gap:5px; }
+    #stage-dock .trick { flex:auto; width:clamp(44px,7vw,58px); }
+    #stage-dock .trick__icon { width:44px; height:44px; }
+    #stage-owner { margin:0; min-height:36px; }
+  }
+  @media(max-height:490px) and (min-width:760px) {
+    #stage-dock .dock__info { display:flex; flex-direction:row; align-items:center; }
+    #stage-dock .stage-songs { flex:1; }
+    #stage-owner { align-self:center; padding:0 8px; }
+  }
   #choir-count { position:absolute; z-index:20; right:var(--gutter-r); top: 36%; color:#652f49; background:#fff2bf; font-size:16px; padding:6px; }
   .concert > :not(.scene), .concert .scene-labels { visibility:hidden!important; }
   .concert .scene-labels * { visibility:hidden!important; }
@@ -1011,7 +1049,10 @@
     </section>
     <section class="dock dock--stage" id="stage-dock" hidden aria-label="表演區按鈕">
       <div class="dock__info">
-        <button type="button" id="birthday">🎂 一起唱生日快樂歌</button>
+        <div class="stage-songs">
+          <button type="button" id="birthday" aria-label="一起唱生日快樂歌"><i aria-hidden="true">🎂</i><span>生日快樂歌<small>許願拍照</small></span></button>
+          <button type="button" id="carols" aria-pressed="false"><i aria-hidden="true">🎄</i><span><strong>耶誕合唱</strong><small>三首連播</small></span></button>
+        </div>
         <p class="dock__who" id="stage-who" aria-live="polite"></p>
         <button class="sticker dock-owner" id="stage-owner" type="button" hidden>我也要上臺</button>
         <p class="dock__next" id="stage-next"></p>
@@ -1113,7 +1154,7 @@
       <li data-need="low"><span class="help-icon" aria-hidden="true">3</span><span><b>能量條要抓時機</b>低階一直按住就會滿<span data-need="mid">；<span data-need="high">中階和高階</span><span data-need="mid" data-hide="high">中階</span>的能量條會上上下下，最滿的時候放開跳最高</span>。</span></li>
       <li data-need="low"><span class="help-icon" aria-hidden="true">4</span><span><b>完美跳會翻跟斗</b>能量條碰到黃色那一段放開，貓貓會在空中翻一圈。</span></li>
       <li data-need="rank"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10v6a5 5 0 0 1-10 0zM11 14h2v3h3v4H8v-4h3z"/></svg></span><span><b>排行榜</b>可以看跳高<span data-need="track">，也可以看跑步</span>。每隻貓只算牠跳最高<span data-need="track">、跑最快</span>的那一次。頒獎臺上站的是這次跳最高的前三名，第一名戴皇冠。</span></li>
-      <li data-need="stage"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5l11-2v13.2a3 3 0 1 1-2-2.8V6.1l-7 1.3v10.3a3 3 0 1 1-2-2.8z"/></svg></span><span><b>表演區</b>點轉圈圈、揮手、翻跟斗、唱歌，臺上的貓就會表演；按拍手，臺下的貓一起拍。點生日蛋糕，就可以跟全島貓咪唱生日快樂歌、許願和拍照。</span></li>
+      <li data-need="stage"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5l11-2v13.2a3 3 0 1 1-2-2.8V6.1l-7 1.3v10.3a3 3 0 1 1-2-2.8z"/></svg></span><span><b>表演區</b>點轉圈圈、揮手、翻跟斗、唱歌，臺上的貓就會表演；按拍手，臺下的貓一起拍。點生日蛋糕，就可以跟全島貓咪唱生日快樂歌、許願和拍照。點「耶誕合唱」就會循環唱三首歌。換島後想停下來，可以到「聽貓叫」按停止。</span></li>
       <li data-need="diary"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>日記區</b>貓貓會把今天做的事寫成日記。按貓掌幫日記蓋掌印，按「唸給我聽」就會唸出來。</span></li>
       <li data-need="track"><span class="help-icon" aria-hidden="true">7</span><span><b>跑步田徑場島</b>七隻貓各站一條跑道，到齊後按「開始比賽」，跑一圈看誰第一名。跑道外面的草場，也常有貓跑來跑去。</span></li>
       <li data-need="learn"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 3.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9.4 19.6 4 21l1.4-5.4z"/></svg></span><span><b>學習數學島</b>點黑板，戴眼鏡的貓貓老師會上課，教一年級上學期的 9 個單元。你在島上玩，貓貓才會寫作業，貓越多寫越快。關掉遊戲或切到背景就暫停，沒改的作業最多留 1000 張。點老師或講台，選想先改的單元，也可以混合改，一次最多改 10 張。你當老師按「寫對了」或「寫錯了」，改錯了老師會提醒你。</span></li>
@@ -1713,6 +1754,6 @@
   <template id="badge-paw"><svg class="badge__icon" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></template>
 </div>
 
-<script type="module" src="app.js?v=2.1"></script>
+<script type="module" src="app.js?v=carols-1"></script>
 </body>
 </html>

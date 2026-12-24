@@ -23,12 +23,14 @@ export function soundRoom({ cats, owned, sound, stopSpeaking, toggle, adopt }) {
       <label>音樂<input type="range" min="0" max="100" value="50" data-layer="music"></label>
       <label>自然聲<input type="range" min="0" max="100" value="42" data-layer="nature"></label>
     </div>
+    <button id="room-carols-stop" type="button" hidden>🎄 停止耶誕合唱</button>
     <div class="room-voices"></div>
     <div class="room-empty" hidden>
       <p>快去領養第一隻貓貓吧！</p>
       <button type="button">去貓貓領養島</button>
     </div>`;
   document.body.append(panel);
+  panel.querySelector('#room-carols-stop').onclick = () => sound.stopCarols();
   const empty = panel.querySelector('.room-empty');
   empty.querySelector('button').onclick = () => { panel.close(); adopt(); };
   const power = panel.querySelector('.room-power');
