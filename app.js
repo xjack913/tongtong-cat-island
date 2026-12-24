@@ -1,5 +1,5 @@
 import { createSound } from './island-sound.js';
-import { soundRoom } from './sound-room.js';
+import { soundRoom } from './sound-room.js?v=owned-1';
 // 桐桐貓貓島：串起 3D 場景、跳臺大按鈕、表演區按鈕、貓貓日記、學習數學島改作業、排行榜與卡片。所有資料文字一律用 textContent。
 import {
   LEVELS, LEVEL_KEYS, PERFECT, TRICKS, DIARY_MAX, makeCats, personality, sanitizeRecords, sanitizeDiaries, composeDiary, dateText,
@@ -260,6 +260,7 @@ function start(hotData = {}, ownsStore = false) {
   // owned 是島上的貓（這臺加別臺領養的）。starter 是第一批正在挑的 3 隻（還沒按確定），
   // pending 是假扮成貓的人正在帶回來的貓，offer 是今天的 3 隻候選，introduced 是介紹過的島。這四個只存在這臺
   const owned = () => ownedCats(profile);
+  let refreshVoices;
   let starter = sanitizeStarter(stored.starter, cats.length);
   let pending = sanitizePending(stored.pending, cats.length);
   // 今天的候選：存檔壞了（編號不對、重複、太多隻）就不用，重新抽今天的 3 隻
@@ -2477,10 +2478,7 @@ function start(hotData = {}, ownsStore = false) {
   function adoptItem(index, button) {
     const cat = cats[index];
     const li = el('li', 'shop-item adopt-item');
-    const face = el('button', 'cat-swatch adopt-face');
-    face.type = 'button';
-    face.setAttribute('aria-label', '聽' + cat.name + '的聲音');
-    face.addEventListener('click', () => { sound.unlock(); sound.play('meow', index); });
+    const face = el('span', 'cat-swatch adopt-face');
     setCatPortrait(face, cat);
     const info = el('div');
     info.append(el('p', 'adopt-item__name', cat.name), el('p', 'adopt-item__about', `${cat.coat.label}，${personality(cat)}`));
@@ -2668,6 +2666,7 @@ function start(hotData = {}, ownsStore = false) {
 
   // 島上的貓變多了：開新的島、重新排作業、更新導覽，再介紹新開的島
   function catsChanged(before) {
+    refreshVoices?.();
     owned().forEach((index) => scene.arrive(index));
     scene.setOpen(needMap());
     updateNav();
@@ -3548,7 +3547,15 @@ function start(hotData = {}, ownsStore = false) {
   // 第一次來先看故事，看完問名字和樣子；再來就直接回到島主之家，先聽最近的新鮮事
   // 關掉網頁的時候貓已經帶回來了，打開就先搬上島
   checkArrival();
-  if (SANDBOX) {
+  if (SOUND_TEST) {
+    refreshVoices = soundRoom({
+      cats, owned, sound, stopSpeaking,
+      toggle: () => $('sound-toggle').click(),
+      adopt: () => goIsland('adopt'),
+    });
+    const tryAdopt = new URLSearchParams(location.search).get('island') === 'adopt';
+    goIsland(tryAdopt || starterMode() ? 'adopt' : 'overview', true, true);
+  } else if (CHOIR_TEST) {
     const picker = $('choir-count');
     picker.hidden = false;
     const count = owned().length;
@@ -3558,10 +3565,7 @@ function start(hotData = {}, ownsStore = false) {
     picker.onchange = () => location.search = '?cats=' + picker.value;
     const tryAdopt = new URLSearchParams(location.search).get('island') === 'adopt';
     const startIsland = tryAdopt || !opened('stage') ? 'adopt' : count === UNLOCK.track ? 'track' : 'stage';
-    if (SOUND_TEST) {
-      soundRoom({ cats, sound, picker, stopSpeaking, toggle: () => $('sound-toggle').click() });
-      goIsland(tryAdopt || count === 0 ? 'adopt' : 'overview', true, true);
-    } else goIsland(startIsland, true, true);
+    goIsland(startIsland, true, true);
   } else if (!storySeen) {
     openStory();
   } else if (!bridgeSeen) {

@@ -51,6 +51,7 @@ let page = (await readFile('index.html', 'utf8'))
   );
 if (sound) {
   page = page.replace('<title>桐桐貓貓島</title>', '<title>桐桐貓貓島 2.1｜聲音試玩島</title>')
+    .replace(/^[ \t]*<select id="choir-count"[^>]*><\/select>\r?\n/m, '')
     .replace('#mini-board,[data-island="rank"],', '')
     .replace('href="https://open-meteo.com/"', '')
     .replace('<head>', '<head><meta name="robots" content="noindex,nofollow">');

@@ -1,5 +1,5 @@
-// 試玩版的點唱簿只試聽，沒有領養、付費、存檔或更動遊戲進度。
-export function soundRoom({ cats, sound, picker, stopSpeaking, toggle }) {
+// 名單只取自島上現有的貓，沿用每隻貓的固定編號，不能用清單位置代替。
+export function soundRoom({ cats, owned, sound, stopSpeaking, toggle, adopt }) {
   const button = document.createElement('button');
   button.id = 'sound-room-open';
   button.type = 'button';
@@ -24,26 +24,41 @@ export function soundRoom({ cats, sound, picker, stopSpeaking, toggle }) {
       <label>自然聲<input type="range" min="0" max="100" value="42" data-layer="nature"></label>
     </div>
     <div class="room-voices"></div>
-    <footer><span>試玩島</span><span class="room-reset">換數量會重新開始</span><label>島上貓咪 </label></footer>`;
+    <div class="room-empty" hidden>
+      <p>快去領養第一隻貓貓吧！</p>
+      <button type="button">去貓貓領養島</button>
+    </div>`;
   document.body.append(panel);
-  panel.querySelector('footer label').append(picker);
+  const empty = panel.querySelector('.room-empty');
+  empty.querySelector('button').onclick = () => { panel.close(); adopt(); };
   const power = panel.querySelector('.room-power');
   const status = panel.querySelector('#room-status');
   const grid = panel.querySelector('.room-voices');
-  let active, ticket = 0;
+  let active, ticket = 0, roster = '';
   function refresh() {
     power.textContent = sound.on ? '聲音開' : '聲音關';
     power.setAttribute('aria-pressed', String(sound.on));
-    if (!sound.on) status.textContent = '聲音關了，按「聲音關」就能打開。';
-    else status.textContent = '點一隻貓，聽牠跟你打招呼！';
+    if (!sound.on) status.textContent = '按「聲音關」就能打開聲音。';
+    else if (grid.childElementCount === 0) status.textContent = '島上還沒有貓咪。';
+    else status.textContent = '島上有 ' + grid.childElementCount + ' 隻貓，點頭像聽聽看！';
   }
   function cancel() {
     ticket++;
     sound.stopVoice();
     active?.removeAttribute('data-singing');
+    active = null;
   }
   function populate() {
-    for (const cat of cats) {
+    const indices = owned();
+    const key = indices.join(',');
+    if (key === roster && panel.open) return;
+    roster = key;
+    cancel();
+    grid.replaceChildren();
+    empty.hidden = indices.length > 0;
+    grid.hidden = !empty.hidden;
+    for (const index of indices) {
+      const cat = cats[index];
       const b = document.createElement('button');
       const img = new Image();
       img.loading = 'lazy';
@@ -52,6 +67,7 @@ export function soundRoom({ cats, sound, picker, stopSpeaking, toggle }) {
       b.dataset.voice = String(cat.index);
       b.append(img, cat.name);
       b.onclick = async () => {
+        if (!panel.open || !owned().includes(index)) return;
         if (!sound.on) return refresh();
         cancel();
         const id = ticket;
@@ -66,6 +82,7 @@ export function soundRoom({ cats, sound, picker, stopSpeaking, toggle }) {
       };
       grid.append(b);
     }
+    refresh();
   }
   power.onclick = () => { cancel(); toggle(); refresh(); };
   for (const input of panel.querySelectorAll('[data-layer]')) {
@@ -73,10 +90,9 @@ export function soundRoom({ cats, sound, picker, stopSpeaking, toggle }) {
   }
   button.onclick = () => {
     stopSpeaking();
-    if (!grid.children.length) populate();
+    populate();
     sound.unlock();
     sound.listening(true);
-    refresh();
     panel.showModal();
   };
   panel.querySelector('.room-close').onclick = () => panel.close();
@@ -86,4 +102,5 @@ export function soundRoom({ cats, sound, picker, stopSpeaking, toggle }) {
     if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) panel.close();
   };
   panel.onclose = () => { cancel(); sound.listening(false); };
+  return () => { if (panel.open) populate(); };
 }
