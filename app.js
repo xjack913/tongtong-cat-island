@@ -1,3 +1,4 @@
+import {ISLAND_KEY, islandStore} from './island-store.js';
 import { createSound } from './island-sound.js?v=carols-2';
 import { soundRoom } from './sound-room.js?v=carols-2';
 // 桐桐貓貓島：串起 3D 場景、跳臺大按鈕、表演區按鈕、貓貓日記、學習數學島改作業、排行榜與卡片。所有資料文字一律用 textContent。
@@ -11,7 +12,7 @@ import {
   adoptionPrice, ADOPT_HOURS, ISLAND_MAX, OFFER_COUNT, newStarter, rerollStarter, sanitizeStarter, dailyOffer, sanitizePending, arrived, waitText, canAdopt,
 } from './adopt-20h.js';
 // 舊首頁也可能載到新版 app.js，直接指定數學模組版本，才能在啟動前更新首頁。
-import { MATH_UNITS, HOMEWORK_MAX, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, pendingHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js?v=homework-1';
+import { MATH_UNITS, HOMEWORK_MAX, BATCH_MAX, dayKey, homeworkBatch, sanitizeHomework, pendingHomework, writeHomework, nextSheetIn, takeBatch, sanitizeLearnStats } from './math.js?v=shared1';
 import { LESSONS } from './lessons.js';
 import { drawFigure } from './figures.js';
 import { zhuyin, plainText } from './zhuyin.js';
@@ -36,8 +37,8 @@ const SOUND_TEST = false;
 const SANDBOX = CHOIR_TEST || SOUND_TEST;
 const PREVIEW = SANDBOX || Object.hasOwn(PREVIEW_CATS, PREVIEW_CASE);
 const testCount = SANDBOX ? Number(new URLSearchParams(location.search).get('cats') ?? (SOUND_TEST ? 50 : 8)) : null;
-const LEGACY_STORE_KEY = 'tong-cat-island-v1';
-const STORE_KEY = SANDBOX ? 'choir-sandbox' : PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : 'tong-cat-island-v2';
+const islandSave = islandStore();
+const STORE_KEY = SANDBOX ? 'choir-sandbox' : PREVIEW ? 'tong-go-preview-v1:' + location.pathname + ':' + PREVIEW_CASE : ISLAND_KEY;
 const RING = 2 * Math.PI * 54;
 const NAV = [
   { id: 'park1', label: '島主之家' },
@@ -122,16 +123,13 @@ function readStore() {
       profile: { asked: true, avatar: 'girl', counts: { coinsIn: 100 }, adopted: Array.from({ length: n }, (_, i) => SOUND_TEST ? (i * 37) % 100 : (i * 37 + 7) % 100) },
     };
   }
+  if (!PREVIEW) return islandSave.read();
   try {
-    // 新版只讀取舊存檔來搬家。舊分頁繼續存舊版時，不會蓋掉新版的棋局和錢包。
-    const current = localStorage.getItem(STORE_KEY);
-    const raw = current === null && !PREVIEW ? localStorage.getItem(LEGACY_STORE_KEY) : current;
-    const saved = JSON.parse(raw || 'null');
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved) return saved;
   } catch {
     // 預覽在無法寫入存檔時仍可以看地圖、上課。
   }
-  if (!PREVIEW) return {};
   if (PREVIEW_CASE === '0') return { sound: false };
   const cats = PREVIEW_CATS[PREVIEW_CASE];
   const win = PREVIEW_CASE === 'win';
@@ -150,6 +148,12 @@ function readStore() {
 
 function writeStore(data) {
   if (SANDBOX) return true;
+  if (!PREVIEW) {
+    const ok = islandSave.write(data);
+    const warning = $('save-warning');
+    if (warning) warning.hidden = ok;
+    return ok;
+  }
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
     return true;
@@ -172,6 +176,12 @@ async function cardMatchKey(code) {
 function start(hotData = {}, ownsStore = false) {
   const cats = makeCats();
   const stored = readStore();
+  if (!stored) {
+    const notice = $('island-other-tab');
+    notice.textContent = '暫時讀不到島上的進度，已停止寫入。請確認瀏覽器允許網站儲存資料，再重新整理。';
+    notice.hidden = false;
+    return;
+  }
   // 貓貓領養島改版：玩過舊版的人（島上本來就有 50 隻貓）第一次打開新版，島上清空、重新領養。
   // 舊的跳高、跑步成績和日記不刪，收進 before 存著；小魚金幣、島主卡、徽章都不動
   const legacy = !!stored.storySeen && stored.adoptV !== 1 && !hotData.records;
@@ -279,6 +289,7 @@ function start(hotData = {}, ownsStore = false) {
 
   function save(chess = match, ownerProfile = profile, goParked = parkedMatches) {
     return writeStore({
+      ...stored,
       records, race: raceBoard, sound: sound.on, diaries, diarySeeded: true, storySeen,
       // at 只在這個分頁計時，不存進 JSON，避免舊版當成日期補寫大量作業。
       hw: { ...homework, at: undefined },
@@ -972,6 +983,7 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   function syncNow({ keepalive = false, force = false, action = null } = {}) {
+    if (!PREVIEW && !islandSave.current()) return;
     const owner = profile.cloud;
     if (!owner.code || syncFlight || (cardAction?.kind === 'restore' && action !== cardAction)) return;
     if (!owner.deviceId) owner.deviceId = newDeviceId();
@@ -2087,7 +2099,7 @@ function start(hotData = {}, ownsStore = false) {
   // 正在改的這一疊：改到哪裡記在 homework.batch，重新整理也接得下去
   function loadBatch() {
     const b = homework.batch;
-    stack = b ? homeworkBatch(b.start, b.results.length, b.units).map((p, i) => ({ p, cat: b.cats[i], tries: 0, done: b.results[i] !== null, result: b.results[i] })) : [];
+    stack = b ? homeworkBatch(b.start, b.results.length, b.units).map((p, i) => ({ p, cat: b.cats[i], tries: b.hinted === i ? 1 : 0, done: b.results[i] !== null, result: b.results[i] })) : [];
     sheetIndex = stack.findIndex((s) => !s.done);
     if (sheetIndex < 0) sheetIndex = stack.length;
   }
@@ -2127,6 +2139,8 @@ function start(hotData = {}, ownsStore = false) {
     }
     renderLearn();
     $('learn-card').hidden = false;
+    const current = stack[sheetIndex];
+    if (current && !current.done && current.tries) setTip('warn', '再看一次喔！' + current.p.hint);
     showSheetTop();
   }
 
@@ -2247,6 +2261,7 @@ function start(hotData = {}, ownsStore = false) {
     if (saysRight === s.p.right) {
       s.done = true;
       s.result = s.tries === 0 ? 'good' : 'help';
+      delete homework.batch.hinted;
       homework.batch.results[sheetIndex] = s.result;
       tallyGrade(s.tries === 0);
       track('homework_grade', { unit: s.p.unit, result: s.tries === 0 ? 'first_try' : 'after_hint', cat_right: s.p.right ? 'yes' : 'no' });
@@ -2267,6 +2282,8 @@ function start(hotData = {}, ownsStore = false) {
     track('homework_miss', { unit: s.p.unit });
     if (s.tries === 0) {
       s.tries = 1;
+      homework.batch.hinted = sheetIndex;
+      save();
       const text = `再看一次喔！${s.p.hint}`;
       setTip('warn', text);
       scene.teacherSay('再看一次喔！');
@@ -2276,6 +2293,7 @@ function start(hotData = {}, ownsStore = false) {
     s.tries = 2;
     s.done = true;
     s.result = 'help';
+    delete homework.batch.hinted;
     homework.batch.results[sheetIndex] = s.result;
     tallyGrade(false);
     track('homework_grade', { unit: s.p.unit, result: 'explained', cat_right: s.p.right ? 'yes' : 'no' });
@@ -3626,6 +3644,7 @@ function start(hotData = {}, ownsStore = false) {
 function boot(hotData) {
   if (SOUND_TEST) return start({}, true);
   if (CHOIR_TEST || !navigator.locks) {
+    window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
     start(hotData);
     return;
   }

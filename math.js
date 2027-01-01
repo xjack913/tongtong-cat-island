@@ -489,6 +489,8 @@ export function sanitizeHomework(value, now = Date.now(), catCount = 1000) {
   if (b && int(b.start, 1e9) && Array.isArray(b.cats) && Array.isArray(b.results) && b.results.length >= 1 && b.results.length <= BATCH_MAX
     && b.cats.length === b.results.length && b.cats.every((c) => int(c, catCount - 1))) {
     hw.batch = { start: b.start, cats: b.cats.slice(), results: b.results.map((r) => (r === 'good' || r === 'help' ? r : null)) };
+    const next = hw.batch.results.indexOf(null);
+    if (next >= 0 && b.hinted === next) hw.batch.hinted = next;
     if (Array.isArray(b.units) && b.units.length === b.results.length && b.units.every(validUnit)) hw.batch.units = b.units.slice();
   }
   const room = HOMEWORK_MAX - pendingHomework(hw);

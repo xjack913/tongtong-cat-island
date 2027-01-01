@@ -1,8 +1,8 @@
-import { MATH_UNITS, BATCH_MAX, dayKey, homeworkBatch, takeBatch, batchWriters } from './math.js';
+import { MATH_UNITS, BATCH_MAX, dayKey, homeworkBatch, takeBatch, batchWriters } from './math.js?v=shared1';
 import { ownedCats, HOMEWORK_REWARD, award, bump, earnCoins, markDay, stampChar } from './profile.js';
 import { drawFigure } from './figures.js';
 
-// The real queue and its results belong to the trial save. Practice is a separate
+// The real queue and its results belong to the same save as the 3D classroom. Practice is a separate
 // three-sheet round in memory so replaying it never mints fish or consumes work.
 export function openDesk({root,cats,progress,save,guide,team,onExit}){
   const {profile}=progress;

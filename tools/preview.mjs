@@ -9,7 +9,7 @@ const three = resolve(process.argv[3]);
 if (output === process.cwd()) throw Error('Use a separate, empty static directory');
 await mkdir(output, { recursive: true });
 for (const file of globSync(['*.js', '*.css', '*.glb', '*.webp', '*.jpg', 'portraits/*.webp', 'choir/*', 'audio/**/*.mp3'])) {
-  if (['ga.js', 'app.js', 'weather-controls.js'].includes(file)) continue;
+  if (['ga.js', 'app.js', 'weather-controls.js', 'island-store.js', 'game-session.js', 'play-store.js', 'play-island.js'].includes(file) || file.startsWith('family')) continue;
   await mkdir(dirname(resolve(output, file)), { recursive: true });
   await copyFile(file, resolve(output, file));
 }
@@ -28,9 +28,11 @@ for (const path of [
   await cp(resolve(three, path), resolve(output, 'three', path));
 const app = (await readFile('app.js', 'utf8'))
   .replace('const ' + flag + ' = false;', 'const ' + flag + ' = true;')
-  .replace(/^import .*weather-controls.*$/m, '')
+  .replace(/^import .*(?:weather-controls|island-store).*$/gm, '')
+  .replace(/^.*islandSave\s*=.*$/m, '')
+  .replace(/^.*if \(!PREVIEW && !islandSave\.current.*$/m, '')
   .replace(/^.*if \(!SANDBOX\) initWeatherControls.*$/m, '')
-  .replace(/  try \{\s*\/\/ 新版只讀取舊存檔[\s\S]*?(?=function matchRecord)/,
+  .replace(/  if \(!PREVIEW\) return islandSave\.read\(\);[\s\S]*?(?=function matchRecord)/,
     '  return {};\n}\n\nfunction writeStore() { return true; }\n\n')
   .replace(/^const (STORE_KEY|LEGACY_STORE_KEY) = .*$/gm, "const $1 = 'island-preview';")
   .replace(/tong\.xjack\.tw/g, 'production')
@@ -41,6 +43,7 @@ if (!app.includes('const ' + flag + ' = true;') || /tong-api\.|tong-cat-island-v
 await writeFile(resolve(output, 'app.js'), app);
 let page = (await readFile('index.html', 'utf8'))
   .replace('<script src="ga.js"></script>', '')
+  .replace(/<a class="sticker mini-trip"[^>]*>[\s\S]*?<\/a>/g, '')
   .replace(/^.*(?:fonts\.googleapis|fonts\.gstatic|property="og:).*$/gm, '')
   .replaceAll('https://cdn.jsdelivr.net/npm/three@0.160.0/', './three/')
   .replace(

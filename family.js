@@ -1,35 +1,39 @@
-import {makeCats, sanitizeRecords, UNLOCK} from './logic.js';
-import {ORANGE, familyStarter, familyTeam, rerollFamily, scoreLanding, readTrialHomework, rankedRecords, canReplay, roundCost as cost} from './family-team.js?v=kit8';
-import {adoptCat, ownedCats, sanitizeProfile, markDay, power, coins, POWER_COST, usePower, sleepGain} from './profile.js';
-import {dayKey,writeHomework} from './math.js';
+import {makeCats, UNLOCK} from './logic.js';
+import {ORANGE, familyStarter, familyTeam, rerollFamily, scoreLanding, canReplay, roundCost as cost} from './family-team.js?v=kit8';
+import {adoptCat, ownedCats, markDay, power, coins, POWER_COST, usePower, sleepGain} from './profile.js';
+import {dayKey,writeHomework} from './math.js?v=shared1';
 import {watchReadings} from './family-reading.js?v=kit4';
-import {openDesk} from './family-desk.js?v=kit8';
-import {recordNews, sanitizeNews} from './talk.js';
-import {openWelcome} from './family-welcome.js?v=kit8';
+import {openDesk} from './family-desk.js?v=shared1';
+import {recordNews} from './talk.js';
+import {openWelcome} from './family-welcome.js?v=shared1';
 import {openGuess} from './family-guess.js?v=kit4';
 
-import {PLAY_KEY as KEY, readPlay, writePlay} from './play-store.js';
+import {ISLAND_KEY as KEY, islandStore} from './island-store.js';
+import {gameSession} from './game-session.js';
+const store=islandStore();
+let session;
 const root = document.getElementById('family-root');
 watchReadings(document.body);
 const cats = makeCats();
 let visiting=false;
-let progress, profile, team, saved=true;
+let progress, profile, team;
 function save(){
-  if(!writePlay(progress)){
-    saved=false;
+  if(!store.write(session.snapshot())){
     document.getElementById('fb-warn').hidden=false;
-    root.querySelector('.fb-links a')?.remove();
+
   }
 }
 function trio(ids, rolled=[]){
   return ids.slice(0,3).map((id,i)=>({id,name:cats[id].name,rolled:!!rolled[i]}));
 }
 function boot(){
-  progress=readPlay() ?? {};
-  profile=progress.profile=sanitizeProfile(progress.profile,cats.length);
-  progress.records=rankedRecords(progress,profile,sanitizeRecords(progress.records,cats.length));
-  progress.news=sanitizeNews(progress.news);
-  progress.hw=readTrialHomework(progress.hw,performance.now(),cats.length);
+  session=gameSession(store.read(),cats.length,performance.now());
+  if(!session){
+    root.innerHTML='<div class="fb-wait">請先回 3D 島確認島主進度。<br><a class="fb-original" href="./">回 3D 島</a></div>';
+    return;
+  }
+  progress=session.progress;
+  profile=progress.profile;
   root.replaceChildren();
   if(ownedCats(profile).length>=3){
     team=trio(familyTeam(ownedCats(profile)));
@@ -58,7 +62,7 @@ function boot(){
       Object.assign(progress,{starter:null,storySeen:true,bridgeSeen:true,adoptV:1,
         introduced:Object.keys(UNLOCK).filter(id=>UNLOCK[id]<=3),
         news:recordNews(progress.news,dayKey(),team.map(c=>c.name).join('、')+'搬來了！')});
-      startWriting();
+      startWriting(true);
       save();
       jump('first');
     }
@@ -66,9 +70,9 @@ function boot(){
 
 }
 // Measure only foreground play. Both views consume the same saved homework.
-function startWriting(){
+function startWriting(newTeam=false){
   const hw=progress.hw;
-  if(!hw.seq&&!hw.batch&&hw.pile<3){
+  if(newTeam&&!hw.seq&&!hw.batch&&!hw.pile){
     hw.queue.push(...[1,3,7].slice(hw.pile));
     hw.pile=hw.queue.length;
   }
@@ -100,10 +104,9 @@ function hub(message=''){
     <div class="fb-actions"><button>三貓照樣跳</button><button>猜猜誰在喵</button>
       <button class="fb-teach">改作業</button></div>
     <div class="fb-links"><button class="fb-guide">連玩三關</button>
-      ${saved?'<a href="./play-island.html">去 3D 小遊戲島 ↗</a>':''}</div>
+      <a href="./">回 3D 島 ↗</a></div>
     <div class="fb-foot"><small>猜貓叫、改作業都不用電</small>
       ${ownedCats(profile).includes(ORANGE)?'':'<button class="fb-invite"></button>'}</div>
-    <a class="fb-original" href="./">回原島（兩座島分開存檔）</a>
     <dialog class="fb-help">
       <h2>電跟金幣怎麼用？</h2>
       <h3>電力</h3>
@@ -205,7 +208,7 @@ if(navigator.locks){
     await end;
   }).catch(e=>{
     console.error(e);
-    root.innerHTML='<div class="fb-wait">暫時無法開啟小遊戲島。<button>再試一次</button></div>';
+    root.innerHTML='<div class="fb-wait">暫時無法開啟小遊戲。<button>再試一次</button></div>';
     root.querySelector('button').onclick=()=>location.reload();
   });
 }else boot();

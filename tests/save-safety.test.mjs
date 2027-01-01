@@ -8,6 +8,8 @@ import { LEVEL_KEYS, topRecord } from '../logic.js';
 import { jumpGrade, jumpReward, jumpTop, noteJumpTop } from '../profile.js';
 import { applyRemote, award, ownedCats, mergeOwn, normalizeCode, ownData, sanitizeDeviceData, sanitizeProfile } from '../profile.js';
 
+import {ISLAND_KEY, islandStore} from '../island-store.js';
+
 const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
 const oldKey = 'tong-cat-island-v1';
 const newKey = 'tong-cat-island-v2';
@@ -46,6 +48,10 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
     if (!elements.has(id)) elements.set(id, { hidden: true });
     return elements.get(id);
   };
+  const storage = {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  };
   const go = runInNewContext([
     section('const LOCAL_HOST', 'const RING'),
     section('function readStore()', '// 音效全部'),
@@ -54,11 +60,9 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
     '({ readStore, writeStore, save, syncNow, linkCloud, restoreCard, closeRestore, getMatch: () => match })',
   ].join('\n'), {
     location: { reload: () => reloads.push(JSON.parse(data.get(newKey))), hostname: preview ? 'localhost' : 'tong.xjack.tw', search: preview ? '?go-preview=8' : '', pathname: '/index.html' },
-    URLSearchParams, UNLOCK: {},
-    localStorage: {
-      getItem: (key) => data.get(key) ?? null,
-      setItem: (key, value) => data.set(key, value),
-    },
+    URLSearchParams, UNLOCK: {}, ISLAND_KEY,
+    islandStore: () => islandStore(() => storage),
+    localStorage: storage,
     profile,
     match: readMatch(round, 8), parkedMatches: {},
     records: [], raceBoard: null, sound: { on: false, play() {} }, diaries: [], storySeen: true,
@@ -79,6 +83,7 @@ function harness({ preview = false, code = oldCode, replies = [] } = {}) {
       return { status, json: async () => response };
     },
   });
+  go.readStore();
   return { go, data, calls, panel, profile, reloads, local: () => JSON.parse(data.get(newKey)), legacy };
 }
 

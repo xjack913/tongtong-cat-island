@@ -972,6 +972,7 @@
 </style>
 </head>
 <body>
+<p id="save-warning" role="alert" hidden style="position:fixed;top:0;z-index:10000;left:50%;transform:translateX(-50%);width:min(95%,550px);padding:10px;text-align:center;background:#fff0ac;color:#442511;border-radius:14px">進度無法儲存。請確認有足夠空間，關閉其他遊戲分頁後重新整理。</p>
 <div id="gather" role="status"><img width="96" height="96" src="portraits/cat.webp" alt=""><strong>貓咪們正在集合…</strong></div>
 <div class="app" id="app">
   <div class="scene" id="scene" role="img" aria-label="桐桐貓貓島 3D 地圖：中間是貓貓之家，左上是高階跳臺、上面中間是表演區、右上是中階跳臺和多多紙箱區、右邊是低階跳臺和日記區，最左上角是有黑板的學習數學島，下面有魚池公園和合體公園，左下是排行榜島，下面中間是島主之家，最下面是有七條跑道的跑步田徑場島，它的左邊是有條紋遮陽棚攤子的貓貓商店，島和島之間用木板橋連起來，島上全都是貓，還有一隻綁頭帶、兩腳走路的貓貓教練，和一隻戴眼鏡的貓貓老師；貓貓商店有一位小女孩店員。"></div>
@@ -1018,7 +1019,7 @@
         </svg>
         <span class="tool__label">天氣</span>
       </button>
-      <a class="sticker mini-trip" href="./play.html" aria-label="小遊戲島，進度分開儲存"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span class="tool__label">小遊戲島</span></a>
+      <a class="sticker mini-trip" href="./play.html" aria-label="玩小遊戲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span class="tool__label">小遊戲</span></a>
       <button class="sticker" id="report-open" type="button" aria-label="回報問題" aria-controls="report-card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>
         <span class="tool__label">回報問題</span>
@@ -1133,7 +1134,7 @@
       <p>現在你是這座島的島主，可是島上還沒有貓。到右下角的貓貓領養島，找假扮成貓的人領養第一批貓貓吧！</p>
       <p>島上的貓越多，開放的島就越多。領養的貓要照顧牠一輩子喔！</p>
     </div>
-    <a class="sticker mini-trip" href="./play.html" aria-label="小遊戲島，進度分開儲存"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span>小遊戲島（分開存檔）</span></a>
+    <a class="sticker mini-trip" href="./play.html" aria-label="玩小遊戲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span>玩小遊戲</span></a>
     <div class="story-actions">
       <button class="sticker" id="story-read" type="button" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
@@ -1560,7 +1561,7 @@
       <p class="sleep-box__note" id="sleep-note"></p>
       <button class="sticker sticker--solid" id="home-wake" type="button">起床</button>
     </section>
-    <a class="sticker mini-trip" href="./play.html" aria-label="小遊戲島，進度分開儲存"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span>小遊戲島（分開存檔）</span></a>
+    <a class="sticker mini-trip" href="./play.html" aria-label="玩小遊戲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span>玩小遊戲</span></a>
     <div id="home-pick" hidden>
       <p class="looks-title">你想當什麼樣子的島主？</p>
       <div class="looks" id="home-looks"></div>
@@ -1777,6 +1778,6 @@
   <template id="badge-paw"><svg class="badge__icon" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></template>
 </div>
 
-<script type="module" src="app.js?v=carols-2"></script>
+<script type="module" src="app.js?v=shared1"></script>
 </body>
 </html>

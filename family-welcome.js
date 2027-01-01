@@ -44,11 +44,11 @@ export function openWelcome({ team, onRoll, onConfirm, review=false }) {
         <div class="fw-trio"></div>
       </div>
       <div class="fw-intro">
-        <p class="fw-edition">${review?'連玩三關':'小遊戲島'}</p>
+        <p class="fw-edition">${review?'連玩三關':'小遊戲'}</p>
         <h1 id="fw-title">桐桐貓貓島</h1>
         <p>桐桐畫了一座島，<br>想給流浪貓一個家。</p>
         <button class="fw-go" type="button">${paw} ${review?'一起玩三關':'去接 3 隻貓'}</button>
-        <p class="fw-note">進度只存在這個瀏覽器<br><a class="fb-original" href="./">回原島（分開存檔）</a></p>
+        <p class="fw-note">和 3D 島共用進度<br><a class="fb-original" href="./">去 3D 島上玩</a></p>
       </div>
     </div>`;
   page.querySelector('.fw-trio').append(...team.map(portrait));
