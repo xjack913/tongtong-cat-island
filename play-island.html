@@ -1,0 +1,1801 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="portraits/cat.webp"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HNyLv0Knl+tpLN7cc5tMXJTosgPdzWKyBCJ1QAU4A3M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<style>#weather-open,#report-open,#cloud-get,.cloud-box,#cloud-restore-open,#rank-reset {display:none!important}</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="很愛貓的桐桐把流浪貓接到自己畫的島上照顧，大家一起跳高、表演、寫日記、上數學課。來當島主吧！">
+
+
+
+
+
+
+
+
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#DDF3F5">
+
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>桐桐貓貓島｜小遊戲島</title>
+
+
+
+
+
+<link id="sound-21" rel="stylesheet" href="sound-room.css?v=2.1">
+<link rel="stylesheet" href="board-island.css">
+<link rel="stylesheet" href="weather.css">
+<style>
+  /* 桐桐貓貓島：滿版 3D 群島，介面像貼紙一樣浮在上面（粗墨線、圓角、底下一條實心陰影）。
+     主色是桐桐印章的藍紫墨色，成績用陽光黃，三座跳臺綠、橘、珊瑚紅。
+     給小朋友玩的島，刻意只做亮色一套，所有顏色與背景都明確指定。 */
+  :root {
+    color-scheme: light;
+    --ink: #3E4BB8;
+    --ink-deep: #2A3490;
+    --ink-pale: #ECEEFC;
+    --sun: #FFC93C;
+    --sun-pale: #FFF4D1;
+    --blush: #E8466E;
+    --text: #22253A;
+    --text-2: #4A4F6E;
+    --line: #DCE0F3;
+    --paper: #FFFFFF;
+    --sky: #DDF3F5;
+    --sky-top: #BFE6F2;
+    --low: #3FA45B;
+    --low-deep: #1F6B35;
+    --low-pale: #E3F4E7;
+    --mid: #E8922A;
+    --mid-deep: #8E4C06;
+    --mid-pale: #FDF0DD;
+    --high: #E85D5D;
+    --high-deep: #A82A2A;
+    --high-pale: #FDE6E6;
+    --rose: #C9325B;
+    --rose-deep: #8E1F3E;
+    --rose-pale: #FFE3EA;
+    --red-pen: #D42A37;
+    --gold: #F2B200;
+    --silver: #AEB7C4;
+    --bronze: #CC8448;
+    --shadow: 0 14px 34px rgba(42, 52, 144, 0.18);
+    --round: "Huninn", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    --num: "Fredoka", "Huninn", "Arial Rounded MT Bold", Arial, sans-serif;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+    --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: var(--sky); color: var(--text);
+    font-family: var(--round); font-size: 17px; line-height: 1.6;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2 { font-weight: 400; text-wrap: balance; }
+
+  .app { position: relative; height: 100%; overflow: hidden; background: linear-gradient(var(--sky-top), var(--sky) 55%); }
+  .scene { position: absolute; inset: 0; z-index: 0; }
+  .scene canvas { display: block; }
+  .scene-labels { position: absolute; inset: 0; pointer-events: none; }
+
+  /* 貼紙按鈕 */
+  .sticker {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 0 16px;
+    border: 2.5px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink-deep);
+    font-size: 17px; white-space: nowrap; box-shadow: 0 4px 0 var(--ink-deep);
+    transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 160ms var(--ease);
+  }
+  .sticker:hover { background: var(--ink-pale); }
+  .sticker:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-deep); }
+  .sticker[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .sticker svg { width: 20px; height: 20px; flex: none; }
+  .sticker--solid { background: var(--ink); color: #fff; }
+  .sticker--solid:hover { background: var(--ink-deep); }
+
+  /* 左上：島名牌 */
+  .hud {
+    position: absolute; z-index: 3; top: 12px; left: var(--gutter-l); display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  }
+  .plate {
+    display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; border: 2.5px solid var(--ink); border-radius: 22px;
+    background: var(--paper); box-shadow: 0 4px 0 var(--ink-deep);
+  }
+  .stamp { width: 54px; height: 54px; flex: none; color: var(--ink); }
+  .plate__name { font-size: 27px; line-height: 1.2; color: var(--ink-deep); letter-spacing: 0.04em; }
+  .plate__sub { font-size: 14px; color: var(--text-2); }
+  .toolbar { display: flex; gap: 8px; }
+  .hud__top { display: flex; align-items: center; gap: 10px; }
+  /* 島主的電和小魚金幣 */
+  .wallet {
+    position: relative; display: inline-flex; align-items: center; gap: 14px; min-height: 40px; padding: 0 14px 0 10px;
+    border: 2.5px solid var(--ink); border-radius: 999px; background: var(--paper); box-shadow: 0 4px 0 var(--ink-deep); color: var(--ink-deep);
+  }
+  .wallet:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-deep); }
+  .wallet__item { display: inline-flex; align-items: center; gap: 5px; font-size: 18px; line-height: 1; }
+  .wallet__item b { font: 600 21px/1 var(--num); font-variant-numeric: tabular-nums; }
+  .wallet__item small { font: 600 14px/1 var(--num); color: var(--text-2); }
+  .wallet__bolt { font-size: 19px; }
+  .wallet.is-low .wallet__item--power b { color: var(--high); }
+  .wallet.is-bump { animation: wallet-bump 360ms var(--pop); }
+  @keyframes wallet-bump { 40% { transform: scale(1.12); } }
+  .coin { width: 22px; height: 22px; flex: none; }
+  .wallet-pop {
+    position: absolute; left: 50%; top: 100%; margin-top: 6px; padding: 2px 12px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+    background: var(--sun-pale); border: 2px solid var(--gold); color: var(--ink-deep); font: 600 17px/1.5 var(--num);
+    animation: wallet-pop 1900ms var(--ease) forwards;
+  }
+  .wallet-pop--minus { background: var(--paper); border-color: var(--ink); }
+  @keyframes wallet-pop { 0% { transform: translate(-50%, 8px); opacity: 0; } 15% { transform: translate(-50%, 0); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -6px); opacity: 0; } }
+
+  /* 右上：這次跳最高 */
+  .mini-board {
+    position: absolute; z-index: 3; top: 12px; right: var(--gutter-r); width: 268px; box-sizing: border-box; padding: 10px 14px 12px;
+    display: flex; flex-direction: column; gap: 6px; text-align: left;
+    border: 2.5px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 4px 0 var(--ink-deep);
+  }
+  .mini-board:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-deep); }
+  .mini-board__title { display: flex; align-items: center; gap: 6px; font-size: 17px; color: var(--ink-deep); }
+  .mini-board__title svg { width: 22px; height: 22px; color: var(--gold); }
+  .mini-board__more { margin-left: auto; font-size: 13px; color: var(--ink); }
+  .mini-board__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .mini-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .mini-row__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+  .mini-row__cm { font: 600 20px/1 var(--num); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+  .mini-row__cm small { margin-left: 2px; font: 12px var(--round); color: var(--text-2); }
+  .mini-board__empty { font-size: 14px; color: var(--text-2); }
+  .medal {
+    display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+    font: 600 15px/1 var(--num); color: var(--text); background: var(--ink-pale);
+  }
+  .medal--1 { background: var(--gold); }
+  .medal--2 { background: var(--silver); }
+  .medal--3 { background: var(--bronze); color: #fff; }
+
+  /* 左下：島主的搖桿（跟著島主走的時候才有；卡片打開就收起來，才不會擋到） */
+  .stick {
+    position: absolute; z-index: 4; left: calc(var(--gutter-l) + 4px); bottom: calc(var(--bottom-h, 80px) + 8px); width: 128px; height: 128px; box-sizing: border-box;
+    border: 3px solid var(--ink); border-radius: 50%; background: rgba(255, 255, 255, 0.62); box-shadow: 0 4px 0 var(--ink-deep);
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .stick[hidden], .app:has(.card:not([hidden])) .stick { display: none; }
+  .stick__knob {
+    position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+    background: var(--ink); box-shadow: 0 3px 0 var(--ink-deep), inset 0 -4px 0 rgba(0, 0, 0, 0.12); pointer-events: none;
+  }
+  .stick.is-on { background: rgba(255, 255, 255, 0.8); }
+
+  /* 破紀錄的大橫幅 */
+  .toast {
+    position: absolute; z-index: 6; top: 12px; left: 50%; transform: translateX(-50%); pointer-events: none;
+    width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 22px 12px; text-align: center;
+    border: 3px solid var(--gold); border-radius: 22px; background: var(--sun-pale); box-shadow: 0 5px 0 #C99000, var(--shadow);
+    animation: toast-in 420ms var(--pop);
+  }
+  .toast__title { font-size: 26px; color: var(--ink-deep); }
+  .toast__text { font-size: 17px; color: var(--text); }
+  @keyframes toast-in { from { transform: translate(-50%, -16px) scale(0.85); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+
+  /* 底部：跳臺控制＋島嶼導覽 */
+  .bottom {
+    position: absolute; z-index: 4; left: 0; right: 0; bottom: 12px; padding-left: var(--gutter-l); padding-right: var(--gutter-r);
+    display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none;
+  }
+  .bottom > * { pointer-events: auto; }
+  .island-nav {
+    display: flex; gap: 8px; max-width: 100%; overflow-x: auto; padding: 4px 4px 8px; scrollbar-width: none; box-sizing: border-box;
+  }
+  .island-nav::-webkit-scrollbar { display: none; }
+  .nav-chip { flex: none; }
+  .nav-chip__stars { font-size: 13px; letter-spacing: -1px; }
+  .nav-chip--low .nav-chip__stars { color: var(--low); }
+  .nav-chip--mid .nav-chip__stars { color: var(--mid); }
+  .nav-chip--high .nav-chip__stars { color: var(--high); }
+  .nav-chip[aria-pressed="true"] .nav-chip__stars { color: var(--sun); }
+
+  .dock {
+    width: min(780px, 100%); box-sizing: border-box; padding: 14px 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center; gap: 18px; border: 3px solid var(--level, var(--ink)); border-radius: 28px; background: var(--paper);
+    box-shadow: 0 5px 0 var(--level-deep, var(--ink-deep)), var(--shadow);
+  }
+  .dock--low { --level: var(--low); --level-deep: var(--low-deep); --level-pale: var(--low-pale); }
+  .dock--mid { --level: var(--mid); --level-deep: var(--mid-deep); --level-pale: var(--mid-pale); }
+  .dock--high { --level: var(--high); --level-deep: var(--high-deep); --level-pale: var(--high-pale); }
+  .dock__info, .dock__side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .dock__level { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; background: var(--level-pale); color: var(--level-deep); font-size: 15px; }
+  .dock__who { font-size: 24px; line-height: 1.3; color: var(--text); }
+  .dock__who b { font-weight: 400; color: var(--ink-deep); }
+  .dock__next, .dock__hint { font-size: 15px; color: var(--text-2); }
+  .dock__best { font-size: 15px; color: var(--text); }
+  .dock__best b { font: 600 19px var(--num); color: var(--ink-deep); }
+  .dock__result { min-height: 1.6em; font-size: 18px; color: var(--blush); }
+
+  .jump {
+    position: relative; width: 132px; height: 132px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+    -webkit-user-select: none; user-select: none; touch-action: none;
+  }
+  .jump__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .jump__ring circle { fill: none; stroke-width: 10; }
+  .jump__track { stroke: var(--line); }
+  .jump__perfect { stroke: var(--sun); stroke-dasharray: 23.75 400; stroke-dashoffset: -315.5; }
+  .jump__fill { stroke: var(--level, var(--ink)); stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: 339.3; }
+  .jump.is-perfect .jump__fill { stroke: var(--gold); }
+  .jump__face {
+    position: absolute; inset: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+    border-radius: 50%; background: var(--ink); color: #fff; box-shadow: 0 6px 0 var(--ink-deep);
+    transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 160ms var(--ease);
+  }
+  .jump__face svg { width: 42px; height: 42px; }
+  .jump__label { font-size: 20px; line-height: 1.2; }
+  .jump.is-holding .jump__face { transform: translateY(5px) scale(0.96); box-shadow: 0 1px 0 var(--ink-deep); background: var(--ink-deep); }
+  .jump:disabled .jump__face { background: #9AA0BE; box-shadow: 0 6px 0 #7A80A0; }
+  .jump:disabled { cursor: default; }
+
+  /* 浮出卡 */
+  .card {
+    position: absolute; z-index: 5; top: 152px; left: var(--gutter-l); box-sizing: border-box; width: min(410px, calc(100% - 32px));
+    --pad-b: 20px; max-height: calc(100% - 168px - var(--bottom-h, 80px)); overflow-y: auto; padding: 18px 20px var(--pad-b);
+    border: 3px solid var(--ink); border-radius: 26px; background: var(--paper); box-shadow: 0 5px 0 var(--ink-deep), var(--shadow);
+    animation: card-in 280ms var(--ease); -webkit-user-select: text; user-select: text;
+  }
+  @keyframes card-in { from { transform: translateY(12px); } to { transform: none; } }
+  .card__head { display: flex; align-items: flex-start; gap: 12px; }
+  .card__head > div { flex: 1 1 auto; min-width: 0; }
+  .card__label { font-size: 14px; color: var(--ink); letter-spacing: 0.06em; }
+  .card__title { font-size: 28px; line-height: 1.25; color: var(--text); }
+  .card__lede { margin-top: 10px; font-size: 18px; color: var(--ink-deep); }
+  .card__text { margin-top: 8px; font-size: 16px; color: var(--text-2); }
+  .card__close {
+    flex: none; width: 44px; height: 44px; margin: -4px -8px 0 0; border: 0; border-radius: 50%; background: var(--ink-pale);
+    color: var(--ink-deep); font-size: 26px; line-height: 1;
+  }
+  .card__close:hover { background: var(--line); }
+  .card__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .card__sub { margin-top: 16px; font-size: 15px; color: var(--ink-deep); }
+
+  /* 島的故事：「怎麼玩」最上面的完整故事，和第一次來的歡迎卡 */
+  .story-box { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--sun-pale); }
+  .story-box__title { font-size: 17px; color: var(--ink-deep); }
+  .story-box p + p { margin-top: 6px; }
+  .story-box p:not(.story-box__title) { font-size: 16px; line-height: 1.7; color: var(--text); }
+  .story-chip { background: var(--rose-pale); color: var(--rose); }
+  .story { margin-top: 12px; padding: 12px 16px; border-radius: 18px; background: #FFFDF6; border: 2px solid #EFE4C8; }
+  .story p { font-size: var(--zy-2); line-height: 1.7; color: var(--text); }
+  .story p + p { margin-top: 8px; }
+  .story-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 14px; }
+  .story-actions .sticker { min-height: 60px; font-size: var(--zy-3); }
+  .help-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .help-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 16px; color: var(--text-2); }
+  #help-card [hidden] { display: none !important; }
+  .help-list b { display: block; font-weight: 400; font-size: 17px; color: var(--text); }
+  .help-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--ink-pale); color: var(--ink-deep); font: 600 16px var(--num); }
+  .help-icon svg { width: 20px; height: 20px; }
+  .designer { margin-top: 18px; padding-top: 16px; border-top: 2px dashed var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .designer__name { display: flex; align-items: center; gap: 8px; font-size: 18px; color: var(--ink-deep); }
+  .designer__name svg { width: 40px; height: 40px; color: var(--ink); }
+  .designer p { font-size: 15px; color: var(--text-2); }
+  .island-sketch { margin: 12px 0 0; }
+  .island-sketch img { display: block; width: 100%; height: auto; box-sizing: border-box; border-radius: 14px; border: 2px solid var(--line); }
+  .island-sketch figcaption { margin-top: 6px; font-size: 15px; color: var(--text-2); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 8px; border: 2px solid var(--line);
+    border-radius: 999px; background: var(--paper); font-size: 15px;
+  }
+  .chip:hover { border-color: var(--ink); }
+  .chip small { font-size: 12px; color: var(--text-2); }
+  .dot { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(34, 37, 58, 0.25); }
+  .empty { margin-top: 8px; font-size: 15px; color: var(--text-2); }
+
+  .cat-swatch { flex: none; width: 52px; height: 52px; border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(34, 37, 58, 0.18); display: grid; place-items: center; }
+  .cat-swatch img { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff3d7; box-shadow: inset 0 0 0 2px #eedcb7; }
+  .cat-swatch svg { width: 30px; height: 30px; }
+  .facts { margin: 14px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+  .facts dt, .facts dd { margin: 0; padding: 9px 0; border-top: 2px solid var(--ink-pale); font-size: 16px; }
+  .facts dt { color: var(--ink-deep); white-space: nowrap; }
+  .facts dd b { font: 600 20px var(--num); color: var(--ink-deep); }
+  .level-bests { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .level-best { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 14px; font-size: 14px; }
+  .level-best b { font: 600 20px var(--num); }
+  .level-best--low { background: var(--low-pale); color: var(--low-deep); }
+  .level-best--mid { background: var(--mid-pale); color: var(--mid-deep); }
+  .level-best--high { background: var(--high-pale); color: var(--high-deep); }
+
+  .trophy-chip { flex: none; display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--sun); color: var(--ink-deep); }
+  .trophy-chip svg { width: 30px; height: 30px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+  .tab { min-height: 42px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); font-size: 15px; color: var(--text-2); }
+  .tab[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .ranks { list-style: none; margin: 10px 0 0; padding: 0; }
+  .rank-row { display: grid; grid-template-columns: 30px 16px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 2px solid var(--ink-pale); }
+  .rank-row__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+  .rank-row__cm { font: 600 20px/1 var(--num); color: var(--ink-deep); font-variant-numeric: tabular-nums; text-align: right; }
+  .rank-row__cm small { margin-left: 2px; font: 12px var(--round); color: var(--text-2); }
+  .level-tag { padding: 1px 8px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+  .level-tag--low { background: var(--low-pale); color: var(--low-deep); }
+  .level-tag--mid { background: var(--mid-pale); color: var(--mid-deep); }
+  .level-tag--high { background: var(--high-pale); color: var(--high-deep); }
+  .level-tag--win { background: #FFF1C2; color: #5C4300; }
+  .tabs--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabs--two .tab { font-size: 17px; }
+  .tabs[hidden] { display: none; }
+  .tong-badge {
+    display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 4px; vertical-align: 2px;
+    border: 2px solid var(--ink); border-radius: 8px; color: var(--ink); font-size: 13px; line-height: 1;
+  }
+  .reset { margin-top: 16px; padding-top: 14px; border-top: 2px dashed var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .reset p { font-size: 15px; color: var(--text-2); }
+  .reset__row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  /* 3D 場景上的標籤（外層位置由 CSS2D 控制，動畫寫在內層） */
+  .island-pill {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; white-space: nowrap;
+    border: 2.5px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink-deep);
+    font: 17px var(--round); box-shadow: 0 3px 0 var(--ink-deep);
+  }
+  .map-view .island-pill { font-size: 15px; gap: 3px; padding: 4px 8px; border-width: 2px; box-shadow: 0 2px 0 var(--ink-deep); }
+  .map-view .island-pill .island-pill__stars { font-size: 12px; }
+  .map-view .island-pill--locked > span { display: none; }
+  .map-view .island-pill--locked { padding: 2px 6px; border-radius: 12px; }
+  .map-view .island-pill--locked .need-badge { font-size: 14px; gap: 1px; }
+  @media (max-width: 600px) {
+    .map-view .island-pill { font-size: 13px; padding: 5px; }
+    .map-view .need-badge svg { width: 13px; height: 13px; }
+    .map-view .island-pill--locked .need-badge { font-size: 13px; gap: 1px; }
+  }
+  .island-pill:active { transform: translateY(2px); }
+  .island-pill--jump { border-color: var(--level); }
+  .island-pill__stars { color: var(--level); font-size: 14px; letter-spacing: -1px; }
+  .island-pill--home, .island-pill--rank { background: var(--ink); color: #fff; }
+  .cat-tag {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 120px; padding: 0 8px 0 5px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94); color: var(--text); font: 13px/1.6 var(--round); white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(42, 52, 144, 0.18);
+  }
+  .cat-tag i { flex: none; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(34, 37, 58, 0.3); }
+  .cat-tag span { overflow: hidden; text-overflow: ellipsis; }
+  .cat-tag--gold { background: #FFE9A6; box-shadow: 0 0 0 2px var(--gold); }
+  .cat-tag--silver { background: #EEF1F5; box-shadow: 0 0 0 2px var(--silver); }
+  .cat-tag--bronze { background: #F7E3D1; box-shadow: 0 0 0 2px var(--bronze); }
+  .cat-tag--strong { background: var(--ink); color: #fff; font-size: 15px; }
+  .peak-tag {
+    display: flex; flex-direction: column; align-items: center; padding: 4px 14px 6px; border: 3px solid var(--ink); border-radius: 18px;
+    background: var(--paper); box-shadow: 0 4px 0 var(--ink-deep); animation: peak 2.6s var(--ease) forwards;
+  }
+  .peak-tag b { font: 700 32px/1.05 var(--num); color: var(--ink-deep); }
+  .peak-tag span { font-size: 13px; color: var(--text-2); }
+  .peak-tag em { margin-bottom: 2px; padding: 0 10px; border-radius: 999px; background: var(--blush); color: #fff; font-size: 14px; font-style: normal; }
+  .peak-tag--record { border-color: var(--gold); box-shadow: 0 4px 0 #C99000; }
+  .peak-tag--island { border-color: var(--gold); background: var(--sun-pale); box-shadow: 0 4px 0 #C99000; }
+  @keyframes peak {
+    0% { transform: translateY(10px) scale(0.5); opacity: 0; }
+    10% { transform: translateY(0) scale(1.12); opacity: 1; }
+    18% { transform: scale(1); }
+    78% { transform: translateY(-12px); opacity: 1; }
+    100% { transform: translateY(-26px); opacity: 0; }
+  }
+  .ruler-tag { padding: 0 7px; border: 2px solid #FF6F91; border-radius: 9px; background: var(--paper); color: var(--blush); font: 600 15px/1.4 var(--num); white-space: nowrap; }
+  .ruler-tag--best { border-color: var(--gold); background: var(--sun-pale); color: var(--ink-deep); font-family: var(--round); font-size: 13px; }
+  .meow {
+    padding: 2px 12px; border: 2.5px solid var(--ink); border-radius: 16px 16px 16px 4px; background: var(--paper); color: var(--ink-deep);
+    font-size: 17px; white-space: nowrap; animation: meow 1.6s var(--ease) forwards;
+  }
+  @keyframes meow { 0% { transform: scale(0.4); opacity: 0; } 15% { transform: scale(1.1); opacity: 1; } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+  .zzz { font: 600 15px var(--num); color: var(--ink); letter-spacing: 2px; animation: zzz 2.4s ease-in-out infinite; }
+  @keyframes zzz { 0%, 100% { transform: translate(0, 0); opacity: 0.55; } 50% { transform: translate(4px, -6px); opacity: 1; } }
+  .island-pill--stage { background: var(--rose-pale); }
+  .cat-tag--coach { background: var(--rose); color: #fff; font-size: 14px; }
+  /* 迷路的貓頭上的問號；教練來了就變驚嘆號 */
+  .lost-mark { font: 700 30px/1 var(--num); color: var(--ink); text-shadow: 0 2px 0 #fff, 0 0 6px #fff; animation: lost 1.4s ease-in-out infinite; }
+  .lost-mark--got { color: var(--rose); animation: none; transform: scale(1.15); }
+  @keyframes lost { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-5px) rotate(8deg); } }
+  .speech {
+    padding: 4px 14px; border: 2.5px solid var(--rose); border-radius: 16px 16px 16px 4px; background: var(--paper); color: var(--rose-deep);
+    font-size: 18px; white-space: nowrap; box-shadow: 0 3px 0 var(--rose-deep); animation: meow 2.1s var(--ease) forwards;
+  }
+  .speech--small { font-size: 15px; border-color: var(--ink); color: var(--ink-deep); box-shadow: 0 3px 0 var(--ink-deep); animation-duration: 1.4s; }
+  .trick-tag { padding: 2px 12px; border-radius: 999px; background: var(--sun); color: var(--ink-deep); font-size: 17px; white-space: nowrap; box-shadow: 0 3px 0 #C99000; animation: meow 1.7s var(--ease) forwards; }
+  .heart { color: var(--rose); font-size: 26px; line-height: 1; text-shadow: 0 0 4px #fff; animation: heart 1.5s var(--ease) forwards; }
+  @keyframes heart { 0% { transform: translateY(6px) scale(0.4); opacity: 0; } 20% { transform: scale(1.2); opacity: 1; } 100% { transform: translateY(-30px) scale(1); opacity: 0; } }
+  .notes { color: var(--ink); font: 600 22px var(--num); letter-spacing: 4px; white-space: nowrap; animation: notes 2.6s ease-out forwards; }
+  @keyframes notes { 0% { transform: translate(0, 6px); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(14px, -26px); opacity: 0; } }
+
+  /* 導覽鈕上的新日記數字 */
+  .nav-chip__badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--rose); color: #fff; font: 600 13px/1 var(--num); }
+
+  /* 表演區按鈕列 */
+  .dock--stage { --level: var(--rose); --level-deep: var(--rose-deep); --level-pale: var(--rose-pale); grid-template-columns: minmax(0, 1fr) auto; }
+  .tricks { display: flex; gap: 10px; }
+  .dock--race { --level: #C9543A; --level-deep: #8E3420; --level-pale: #FBE6DF; grid-template-columns: minmax(0, 1fr) auto; }
+  .race-go { min-height: 76px; padding: 0 30px; font-size: 24px; }
+  .race-go:disabled { opacity: 0.45; cursor: default; }
+  .trick {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; padding: 0; border: 0; background: transparent;
+    color: var(--ink-deep); font-size: 15px; line-height: 1.3;
+  }
+  .trick__icon {
+    display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--ink); color: #fff; box-shadow: 0 5px 0 var(--ink-deep);
+    transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 160ms var(--ease);
+  }
+  .trick__icon svg { width: 32px; height: 32px; }
+  .trick:active .trick__icon { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink-deep); }
+  .trick.is-on .trick__icon { background: var(--sun); color: var(--ink-deep); box-shadow: 0 5px 0 #C99000; }
+  .trick:disabled { color: var(--text-2); cursor: default; }
+  .trick:disabled .trick__icon { background: #9AA0BE; box-shadow: 0 5px 0 #7A80A0; }
+  .trick--clap .trick__icon { background: var(--rose); box-shadow: 0 5px 0 var(--rose-deep); }
+  .trick--clap:active .trick__icon { box-shadow: 0 1px 0 var(--rose-deep); }
+  .trick.is-nope .trick__icon { animation: nope 300ms; }
+  @keyframes nope { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+  /* 日記區、學習數學島的字都帶注音：國字改用注音粉圓（字的右邊直接畫好注音），數字照舊。
+     注音只有字高的四分之一，字要放大小朋友才看得清楚：--zy 是內文、--zy-2 是提示和按鈕、--zy-3 是小字 */
+  #diary-card, #learn-card, #lesson-card, #story-card, #report-card, #profile-card, #home-card, #chat-card, #shop-card, #adopt-card, #unlock-card, #bridge-card {
+    --round: "Bpmf Huninn", "Huninn", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    --num: "Fredoka", "Bpmf Huninn", "Huninn", "Arial Rounded MT Bold", Arial, sans-serif;
+    --zy: 29px; --zy-2: calc(var(--zy) * 0.8); --zy-3: calc(var(--zy) * 0.66);
+    font-family: var(--round);
+  }
+  /* 學習數學島卡：窄的螢幕由上往下是進度、單元、作業紙、老師的話；
+     橫放的 iPad、電腦分成左右兩欄，作業紙在左、其他在右，看提示的時候題目還在旁邊 */
+  .learn-main { display: flex; flex-direction: column; }
+  .learn-side { display: contents; }
+  .learn-side > .learn-bar { order: -2; }
+  .learn-side > .learn-unit { order: -1; }
+  .learn-unit { margin-top: 8px; }
+  @media (min-width: 900px) {
+    #diary-card, #story-card, #report-card, #profile-card, #home-card, #chat-card, #shop-card, #adopt-card, #unlock-card, #bridge-card { width: min(600px, calc(100% - 32px)); }
+    #learn-card, #lesson-card { width: min(800px, calc(100% - 32px)); }
+    /* 黑板課也分兩欄：左邊黑板講重點，右邊白紙放圖和例題，翻頁不用捲就看得到「考考你」 */
+    .board { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto auto 1fr; column-gap: 16px; align-items: start; }
+    .board__head { grid-column: 1 / -1; }
+    .board__paper { grid-column: 2; grid-row: 2 / 4; }
+    .board__title { grid-column: 1; grid-row: 2; }
+    .board__lines { grid-column: 1; grid-row: 3; }
+    .board .sheet__fig svg { max-height: 140px; }
+    .learn-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 16px; align-items: start; }
+    .learn-side { display: block; }
+    /* 右欄比較窄：老師的頭和名字一行，說的話在下面整行 */
+    .learn-side .tip { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+    .learn-side .tip > div { display: contents; }
+    .learn-side .tip__face { width: 40px; height: 40px; }
+    .learn-side .tip__text { grid-column: 1 / -1; }
+    /* 卡片頭只留標題、圖小一點，作業紙整張放得下 */
+    #learn-card .card__label { display: none; }
+    #learn-card .sheet__fig svg { max-height: 140px; }
+  }
+  #diary-card .card__label, #learn-card .card__label, #lesson-card .card__label, #story-card .card__label, #report-card .card__label, #profile-card .card__label, #home-card .card__label, #chat-card .card__label, #shop-card .card__label, #adopt-card .card__label, #unlock-card .card__label, #bridge-card .card__label { font-size: var(--zy-3); }
+  #diary-card .card__title, #learn-card .card__title, #lesson-card .card__title, #story-card .card__title, #report-card .card__title, #profile-card .card__title, #home-card .card__title, #chat-card .card__title, #shop-card .card__title, #adopt-card .card__title, #unlock-card .card__title, #bridge-card .card__title { font-size: var(--zy); }
+  #unlock-card .card__text { font-size: var(--zy-3); }
+  #diary-card .card__text, #diary-card .empty, #lesson-card .card__text, #report-card .card__text { font-size: var(--zy-3); }
+  /* 卡片很長要捲的時候，按鈕列固定在卡片底部 */
+  .card__dock {
+    position: sticky; z-index: 1; bottom: calc(-1 * var(--pad-b)); margin-bottom: calc(-1 * var(--pad-b)); padding-bottom: var(--pad-b);
+    background: var(--paper); box-shadow: 0 -14px 12px -6px var(--paper);
+  }
+  /* 老師的話、剛蓋的掌印要捲到看得到的地方，不要躲在按鈕列後面 */
+  #learn-tip, #diary-paw-count, #sheet-ans { scroll-margin-bottom: 104px; }
+  #lesson-answer { scroll-margin-bottom: 130px; }
+  /* 貓貓日記：橫線紙、右下角蓋貓掌印 */
+  .book-chip { background: var(--ink-pale); color: var(--ink); }
+  .coach-chip { background: var(--rose-pale); color: var(--rose); }
+  .page {
+    position: relative; margin-top: 12px; padding: 12px 16px 10px 22px; border: 2px solid #EFE4C8; border-radius: 18px;
+    background: #FFFDF6; box-shadow: inset 6px 0 0 #FFD6DE;
+  }
+  .page__head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+  .page__who { display: inline-flex; align-items: center; gap: 6px; font-size: var(--zy-3); color: var(--ink-deep); }
+  .page__who b { font-weight: 400; }
+  .page__new { padding: 0 10px; border-radius: 999px; background: var(--rose); color: #fff; font-size: var(--zy-3); }
+  .page__date { margin-left: auto; font-size: var(--zy-3); color: var(--text-2); }
+  .page__lines {
+    --row: calc(var(--zy) * 1.8); margin-top: 6px;
+    background-image: linear-gradient(transparent calc(var(--row) - 2px), #E3E0F2 calc(var(--row) - 2px), #E3E0F2 var(--row)); background-size: 100% var(--row);
+  }
+  .page__lines p { font-size: var(--zy); line-height: var(--row); color: var(--text); }
+  .page__paws { position: relative; height: 64px; margin-top: 8px; border-top: 2px dashed #F3D3DC; pointer-events: none; }
+  .paw-print {
+    position: absolute; width: 34px; height: 34px; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)); opacity: 0.82;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%23E8466E'%3E%3Cellipse cx='24' cy='31' rx='10' ry='8.5'/%3E%3Cellipse cx='11.5' cy='20' rx='4.3' ry='5.3'/%3E%3Cellipse cx='19.5' cy='12.5' rx='4.3' ry='5.5'/%3E%3Cellipse cx='28.5' cy='12.5' rx='4.3' ry='5.5'/%3E%3Cellipse cx='36.5' cy='20' rx='4.3' ry='5.3'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .paw-print--new { animation: stamp 420ms var(--pop); }
+  @keyframes stamp { from { transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) scale(2.2); opacity: 0; } to { transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) scale(1); opacity: 0.82; } }
+  .page__foot { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 4px; }
+  .page__count { font-size: var(--zy-3); color: var(--rose-deep); }
+  .diary-controls { display: flex; align-items: stretch; gap: 10px; padding-top: 14px; }
+  .paw-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 78px; min-height: 64px; padding: 6px 10px;
+    border: 2.5px solid var(--ink); border-radius: 20px; background: var(--paper); color: var(--ink-deep); font-size: var(--zy-3); box-shadow: 0 4px 0 var(--ink-deep);
+    transition: transform 120ms var(--ease), box-shadow 120ms var(--ease);
+  }
+  .paw-btn svg { width: 30px; height: 30px; }
+  #diary-prev svg, #lesson-prev svg { transform: rotate(-90deg); }
+  #diary-next svg, #lesson-next svg { transform: rotate(90deg); }
+  .paw-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-deep); }
+  .paw-btn:disabled { opacity: 0.4; cursor: default; }
+  .paw-btn--stamp { flex: 1; border-color: var(--rose-deep); background: var(--rose); color: #fff; font-size: var(--zy-2); box-shadow: 0 4px 0 var(--rose-deep); }
+  .paw-btn--stamp svg { width: 38px; height: 38px; }
+  .paw-btn--stamp:active { box-shadow: 0 1px 0 var(--rose-deep); }
+  .paw-btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .diary-index { margin-left: auto; font-size: var(--zy-3); color: var(--text-2); }
+
+  /* 學習數學島：桐桐老師改作業（作業紙是數學簿的方格紙，批改用紅筆） */
+  .cat-tag--teacher { background: var(--ink); color: #fff; font-size: 14px; }
+  .learn-chip { background: var(--low-pale); color: var(--low-deep); }
+  .learn-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+  .learn-dots { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .learn-dots li { width: 16px; height: 16px; border-radius: 50%; background: var(--ink-pale); }
+  .learn-dots li.is-now { background: var(--paper); box-shadow: inset 0 0 0 3px var(--ink); }
+  .learn-dots li.is-good { background: var(--low); }
+  .learn-dots li.is-help { background: var(--mid); }
+  /* 一疊最多 10 張：圓點排一列 */
+  #learn-dots { flex-wrap: wrap; max-width: calc(16px * 10 + 6px * 9); }
+  .link-btn { min-height: 36px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font-size: var(--zy-3); text-decoration: underline; text-underline-offset: 3px; }
+  .unit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .unit-chip {
+    min-height: 56px; padding: 4px 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--paper);
+    color: var(--text-2); font-size: var(--zy-3); line-height: 1.25; text-align: left;
+  }
+  .unit-chip b { margin-right: 4px; color: var(--ink); font: 600 var(--zy-3) var(--num); }
+  .unit-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink-pale); color: var(--ink-deep); }
+  #learn-prompt { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 12px; padding: 8px 12px; border-radius: 12px; font-size: var(--zy-2); background: var(--sun-pale); color: var(--ink-deep); }
+  #learn-total { font-size: var(--zy-3); white-space: nowrap; }
+  #learn-units .unit-chip { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px; padding: 8px; color: var(--ink-deep); scroll-margin: 12px; }
+  #learn-units .unit-chip b { margin: 0; display: grid; place-items: center; width: 1.55em; height: 1.55em; background: var(--ink-pale); border-radius: 50%; }
+  #learn-units .unit-chip:enabled:is(:hover, :focus-visible) { background: var(--ink-pale); border-color: var(--ink); }
+  #learn-units .unit-chip:disabled { color: var(--text-2); background: #F6F7FA; opacity: 0.65; cursor: default; }
+  .unit-count { grid-column: 2; justify-self: start; padding: 2px 8px; border-radius: 999px; color: var(--low-deep); background: var(--low-pale); font-family: var(--num); white-space: nowrap; }
+  :disabled > .unit-count { color: var(--text-2); background: transparent; }
+  #learn-card.choosing .sheet__done { padding: 0; }
+  #learn-more { grid-column: 1 / -1; min-height: 50px; font-size: var(--zy-3); }
+  @media (max-width: 899px) {
+    #learn-card.choosing { max-height: 88%; }
+    #learn-units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #learn-more { grid-column: auto; border-radius: 12px; white-space: normal; padding: 4px; }
+    #learn-units .unit-chip { padding: 6px; }
+    #learn-units .unit-chip b { align-self: start; grid-row: 1 / 3; }
+    #learn-units .unit-chip span:first-of-type { align-self: start; }
+    .unit-count { align-self: end; }
+  }
+  .sheet {
+    position: relative; margin-top: 10px; padding: 12px 14px 14px; border: 2px solid #E6E1CF; border-radius: 16px; background-color: #FFFEF8;
+    background-image: linear-gradient(#EDEFFA 1px, transparent 1px), linear-gradient(90deg, #EDEFFA 1px, transparent 1px); background-size: 22px 22px;
+  }
+  .sheet__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+  .sheet__who { display: inline-flex; align-items: center; gap: 6px; font-size: var(--zy-3); color: var(--ink-deep); }
+  .sheet__who b { font-weight: 400; }
+  .sheet__unit { display: inline-block; padding: 0 10px; border-radius: 999px; background: var(--ink-pale); color: var(--ink-deep); font-size: calc(var(--zy) * 0.6); }
+  .sheet__q { margin-top: 6px; font-size: var(--zy); line-height: 1.55; color: var(--text); }
+  .read-btn {
+    flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-left: auto; padding: 0 12px 0 8px; border: 2px solid var(--ink); border-radius: 999px;
+    background: var(--paper); color: var(--ink-deep); font-size: calc(var(--zy) * 0.6); box-shadow: 0 3px 0 var(--ink-deep);
+  }
+  .read-btn svg { width: 20px; height: 20px; }
+  .read-btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .sheet__fig svg { display: block; width: 100%; height: auto; max-height: 150px; margin: 4px auto 0; }
+  .sheet__ans { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; font-size: var(--zy-3); color: var(--text-2); }
+  .pencil {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 60px; min-height: 46px; padding: 0 14px;
+    border: 2px dashed #B9BED6; border-radius: 12px; background: #fff; color: #4A4F6E; font: 600 var(--zy) var(--num); transform: rotate(-2deg);
+  }
+  .pencil.is-right::after, .pencil.is-wrong::after { content: ""; position: absolute; pointer-events: none; animation: mark 360ms var(--pop); }
+  @keyframes mark { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pencil.is-right::after { inset: -10px -14px; border: 4px solid var(--red-pen); border-radius: 50%; }
+  .pencil.is-wrong::after {
+    inset: -6px -8px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' preserveAspectRatio='none'%3E%3Cpath d='M4 4l32 32M36 4L4 36' stroke='%23D42A37' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  .sheet__fix { color: var(--red-pen); font-size: var(--zy-2); }
+  .sheet__seal {
+    flex: none; margin-left: auto; width: 38px; height: 38px; box-sizing: border-box; border: 3px solid var(--red-pen); border-radius: 9px;
+    color: var(--red-pen); font: 23px/32px "Huninn", "PingFang TC", sans-serif; text-align: center; transform: rotate(-12deg); opacity: 0.85; animation: seal 420ms var(--pop);
+  }
+  @keyframes seal { from { transform: rotate(-12deg) scale(2); opacity: 0; } to { transform: rotate(-12deg) scale(1); opacity: 0.85; } }
+  .sheet__done { padding: 26px 6px; text-align: center; }
+  .sheet__done-title { font-size: var(--zy); color: var(--ink-deep); }
+  .sheet__done-text { margin-top: 6px; font-size: var(--zy-2); color: var(--text-2); }
+  .grade-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 10px; }
+  .grade {
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; border: 3px solid var(--ink); border-radius: 20px;
+    background: var(--paper); color: var(--ink-deep); font-size: var(--zy-2); box-shadow: 0 4px 0 var(--ink-deep);
+    transition: transform 120ms var(--ease), box-shadow 120ms var(--ease);
+  }
+  .grade svg { width: 32px; height: 32px; color: var(--red-pen); }
+  .grade:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-deep); }
+  .grade:disabled { opacity: 0.4; cursor: default; }
+  .grade.is-nope { animation: nope 300ms; }
+  .tip { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 2px solid var(--gold); border-radius: 16px; background: var(--sun-pale); animation: card-in 240ms var(--ease); }
+  .tip--good { border-color: var(--low); background: var(--low-pale); }
+  .tip--explain { border-color: var(--rose); background: var(--rose-pale); }
+  .tip__face { flex: none; width: 52px; height: 52px; }
+  .tip__face svg { width: 100%; height: 100%; }
+  .tip__who { font-size: calc(var(--zy) * 0.6); color: var(--text-2); }
+  .tip__text { font-size: var(--zy-2); line-height: 1.6; color: var(--text); }
+  .grade-next { grid-column: 1 / -1; min-height: 60px; font-size: var(--zy-2); }
+  /* 黑板課：深綠色黑板寫標題和重點，圖和例題貼在白紙上 */
+  .board { margin-top: 12px; padding: 12px 16px 16px; border: 6px solid #9C6B3F; border-radius: 16px; background: #2F5D50; color: #F4F1E8; }
+  .board__head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+  .board__head .learn-dots li { background: rgba(244, 241, 232, 0.3); }
+  .board__head .learn-dots li.is-now { background: #2F5D50; box-shadow: inset 0 0 0 3px #FFE08A; }
+  .board__head .learn-dots li.is-good { background: #FFE08A; }
+  .board .link-btn { margin-left: auto; color: #FFE08A; }
+  .board__title { margin-top: 6px; font-weight: 400; font-size: var(--zy); line-height: 1.5; color: #FFE08A; }
+  .board__lines p { margin-top: 2px; font-size: var(--zy-2); line-height: 1.6; }
+  .board__paper { margin-top: 12px; padding: 8px 12px 12px; border-radius: 12px; background: #FFFEF8; color: var(--text); }
+  .board__ask { margin-top: 6px; font-size: var(--zy-2); line-height: 1.6; }
+  .board__tag { display: inline-block; margin-right: 8px; padding: 0 10px; border-radius: 999px; background: var(--sun-pale); color: var(--ink-deep); font-weight: 400; font-size: var(--zy-3); }
+  .board__reveal { margin-top: 10px; font-size: var(--zy-3); }
+  .board__answer { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--low-pale); color: var(--low-deep); font-size: var(--zy-2); line-height: 1.6; }
+  .lesson-controls .paw-btn--read { flex: 1; }
+  .learn-stats { margin-top: 10px; font-size: var(--zy-3); color: var(--text-2); }
+  /* 問題回報：疊在正在看的卡片上面，關掉就回到原本那張 */
+  #report-card { z-index: 8; }
+  .report-chip { background: var(--mid-pale); color: var(--mid-deep); }
+  .learn-bar { flex-wrap: wrap; }
+  .report-where { margin-top: 10px; padding: 8px 12px; border-radius: 14px; background: var(--ink-pale); color: var(--ink-deep); font-size: var(--zy-3); line-height: 1.6; }
+  .report-where__tag { display: inline-block; margin-right: 8px; padding: 0 10px; border-radius: 999px; background: var(--paper); font-size: calc(var(--zy) * 0.6); }
+  .report-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .report-kind { min-height: 64px; text-align: center; font-size: var(--zy-2); color: var(--ink-deep); }
+  .report-kind[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .report-text {
+    display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px;
+    font: inherit; font-size: var(--zy-2); line-height: 1.6; color: var(--text); resize: vertical;
+  }
+  .report-text:focus { border-color: var(--ink); outline: none; }
+  .report-note { margin-top: 12px; font-size: var(--zy-3); color: var(--rose-deep); }
+  #report-error { scroll-margin-bottom: 104px; }
+  .report-error { margin-top: 10px; padding: 8px 12px; border-radius: 14px; background: var(--rose-pale); color: var(--rose-deep); font-size: var(--zy-3); line-height: 1.6; }
+  .report-error a { color: inherit; }
+  .report-done { padding: 26px 6px; text-align: center; }
+  .report-send { flex: 1; min-height: 64px; font-size: var(--zy-2); }
+  .report-send:disabled { opacity: 0.4; cursor: default; }
+
+  /* 島主卡：名字、累積的數字、徽章（拿到的是金色，還沒拿到的看得到進度） */
+  @media (min-width: 700px) { #profile-label { display: inline-block; max-width: 7em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } }
+  .profile-form { margin-top: 10px; }
+  .profile-form__label { display: block; font-size: var(--zy-2); color: var(--ink-deep); }
+  .profile-input { min-height: 56px; }
+  .profile-form .report-note { margin-top: 6px; }
+  .profile-form .sticker { min-height: 56px; font-size: var(--zy-3); }
+  .profile-form .sticker:disabled { opacity: 0.4; cursor: default; }
+  .profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .stat-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 14px; background: var(--ink-pale); color: var(--ink-deep); font-size: var(--zy-3); text-align: center; }
+  .stat-tile b { font: 600 calc(var(--zy) * 0.9) / 1.2 var(--num); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+  .stat-tile small { margin-left: 3px; font: 400 calc(var(--zy) * 0.5) var(--round); }
+  .profile-count { margin-top: 14px; font-size: var(--zy-2); color: var(--ink-deep); }
+  .badge-group { margin: 12px 0 2px; font-size: var(--zy-3); font-weight: 400; color: var(--text-2); }
+  .badge { display: flex; align-items: flex-start; gap: 10px; margin-top: 6px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 16px; background: var(--paper); }
+  .badge.is-earned { border-color: var(--gold); background: var(--sun-pale); }
+  .badge__icon { flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 8px; border-radius: 50%; background: var(--line); color: var(--paper); }
+  .badge.is-earned .badge__icon { background: var(--gold); color: var(--ink-deep); }
+  .badge__body { flex: 1 1 auto; min-width: 0; }
+  .badge__title { font-size: var(--zy-2); color: var(--text); }
+  .badge.is-earned .badge__title { color: var(--ink-deep); }
+  .badge__text { font-size: var(--zy-3); color: var(--text-2); }
+  .badge__day { font-size: var(--zy-3); color: var(--text-2); }
+  .badge__bar { height: 8px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--ink-pale); }
+  .badge__bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+  /* 島主的樣子：一排五個按鈕 */
+  .looks-title { margin-top: 12px; font-size: var(--zy-2); color: var(--ink-deep); }
+  .looks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+  .look-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 96px; padding: 6px 2px; border: 2.5px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--text-2); font: inherit; font-size: var(--zy-3); line-height: 1.25; }
+  .look-btn img { width: min(54px, 100%); height: 54px; object-fit: contain; border-radius: 40%; flex: none; }
+  .look-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--ink-pale); color: var(--ink-deep); }
+  /* 島主之家：最近的新鮮事 */
+  .home-lede { margin-top: 6px; font-size: var(--zy-3); color: var(--text-2); }
+  .home-box { margin-top: 10px; padding: 10px 14px 12px; border: 2px solid #EFE4C8; border-radius: 18px; background: #FFFDF6; }
+  .home-box__title { font-size: var(--zy-2); color: var(--ink-deep); }
+  .home-news { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .news-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .news-item__tag { padding: 0 10px; border-radius: 999px; background: var(--sun-pale); color: var(--ink-deep); font-size: calc(var(--zy) * 0.55); }
+  .news-item__text { font-size: var(--zy-3); line-height: 1.55; color: var(--text); }
+  .home-actions { position: sticky; bottom: calc(var(--pad-b) * -1); display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin: 12px 0 calc(var(--pad-b) * -1); padding: 8px 0 var(--pad-b); background: var(--paper); }
+  .home-actions .sticker { min-height: 60px; font-size: var(--zy-3); }
+  .home-actions .sticker:disabled { opacity: 0.45; cursor: default; }
+  .home-actions--sleepy { grid-template-columns: 1fr 1fr 1fr 1.2fr; }
+  /* 回家睡覺 */
+  .sleep-box { margin-top: 10px; padding: 12px 16px 14px; border: 2px solid var(--line); border-radius: 18px; background: var(--ink-pale); color: var(--ink-deep); }
+  .sleep-box__title { font-size: var(--zy-2); }
+  .sleep-box__power { margin-top: 4px; font: 600 calc(var(--zy) * 1.1) / 1.3 var(--num); font-variant-numeric: tabular-nums; }
+  .sleep-box__power small { font-size: 0.6em; color: var(--text-2); }
+  .sleep-box__note { margin-top: 2px; font-size: var(--zy-3); line-height: 1.5; color: var(--text); }
+  .sleep-box .sticker { width: 100%; min-height: 58px; margin-top: 10px; font-size: var(--zy-3); }
+  /* 貓貓商店 */
+  .shop-chip { background: var(--sun-pale); }
+  .trophy-chip img { border-radius: inherit; }
+  .shop-have { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: var(--zy-3); color: var(--ink-deep); }
+  .shop-have b { font: 600 calc(var(--zy) * 0.85) / 1.2 var(--num); font-variant-numeric: tabular-nums; }
+  .shop-have span { display: inline-flex; align-items: center; gap: 6px; }
+  .shop-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .shop-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border: 2px solid #EFE4C8; border-radius: 18px; background: #FFFDF6; }
+  .shop-item__icon { width: 56px; height: 56px; transform-origin: 50% 60%; }
+  /* 買了馬上吃掉：咬三口越來越小再變回來；喝掉：瓶子舉起來倒三下 */
+  .shop-item__icon.is-eaten { animation: eaten 1100ms var(--ease); }
+  .shop-item__icon.is-drunk { animation: drunk 1100ms var(--ease); }
+  @keyframes eaten { 0% { transform: scale(1); } 12% { transform: scale(0.8) rotate(-8deg); } 24% { transform: scale(0.86); } 40% { transform: scale(0.58) rotate(8deg); } 52% { transform: scale(0.64); } 68% { transform: scale(0.3) rotate(-8deg); opacity: 0.6; } 80% { transform: scale(0.1); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes drunk { 0% { transform: none; } 15% { transform: translateY(-6px) rotate(-38deg); } 30% { transform: translateY(-6px) rotate(-26deg); } 45% { transform: translateY(-6px) rotate(-42deg); } 60% { transform: translateY(-6px) rotate(-28deg); } 78% { transform: translateY(-6px) rotate(-46deg); opacity: 0.55; } 100% { transform: none; opacity: 1; } }
+  .shop-item__name { font-size: var(--zy-2); color: var(--ink-deep); }
+  .shop-item__gain { font-size: var(--zy-3); color: var(--text); }
+  .shop-buy { min-height: 58px; min-width: 104px; gap: 6px; font-size: var(--zy-3); }
+  .shop-buy b { font: 600 calc(var(--zy) * 0.85) / 1 var(--num); }
+  .shop-buy .coin { width: 26px; height: 26px; }
+  .shop-buy.is-nope { animation: nope 300ms; }
+  .shop-buy.is-short { opacity: 0.55; }
+  .shop-msg { min-height: 1.6em; margin-top: 10px; padding: 8px 14px; border-radius: 16px; background: var(--sun-pale); font-size: var(--zy-3); line-height: 1.55; color: var(--text); }
+  .shop-msg:empty { display: none; }
+  /* 貓貓領養島 */
+  .adopt-chip { background: #FFE9D2; }
+  .adopt-chip svg { width: 40px; height: 40px; }
+  .adopt-item { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .adopt-item.is-picked { border-color: var(--sun); background: var(--sun-pale); }
+  .adopt-short { grid-column: 1 / -1; margin-top: 0; scroll-margin-block: 12px; }
+  .adopt-short strong { display: block; color: var(--ink-deep); font-size: clamp(1em, 6vw, var(--zy-2)); }
+  .adopt-face { width: 100%; height: auto; aspect-ratio: 1; }
+  .adopt-item__name { font-size: var(--zy-2); color: var(--ink-deep); }
+  .adopt-item__about { font-size: var(--zy-3); line-height: 1.4; color: var(--text); }
+  .adopt-btn { min-height: 58px; min-width: 96px; gap: 6px; font-size: var(--zy-3); }
+  .adopt-btn b { font: 600 calc(var(--zy) * 0.85) / 1 var(--num); }
+  .adopt-btn .coin { width: 26px; height: 26px; }
+  .adopt-btn:disabled { opacity: 0.45; cursor: default; }
+  .adopt-btn.is-rolling { animation: roll 500ms var(--ease); }
+  @keyframes roll { 0% { transform: rotate(0); } 50% { transform: rotate(200deg) scale(1.15); } 100% { transform: rotate(360deg); } }
+  .adopt-confirm { margin-top: 10px; padding: 12px 16px; border: 2px solid var(--sun); border-radius: 18px; background: var(--sun-pale); }
+  .adopt-confirm__text { font-size: var(--zy-2); line-height: 1.55; color: var(--text); }
+  #adopt-card .card__actions .sticker, #unlock-card .card__actions .sticker, #bridge-card .card__actions .sticker { min-height: 58px; font-size: var(--zy-3); }
+  .unlock-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+  .unlock-item { padding: 10px 14px 12px; border: 2px solid #EFE4C8; border-radius: 18px; background: #FFFDF6; }
+  .unlock-item__name { font-size: var(--zy-2); color: var(--ink-deep); }
+  .unlock-item__text { margin-top: 2px; font-size: var(--zy-3); line-height: 1.6; color: var(--text); }
+  /* 還沒開放的島：名牌和導覽鈕變灰，用鎖頭、貓臉和「現在幾隻／要幾隻」表示，不用字 */
+  .island-pill--locked { background: #E7E9EE !important; color: #4B5563 !important; border-color: #C9CDD6 !important; }
+  .island-pill__need { display: block; margin-top: 2px; }
+  .island-pill__need[hidden] { display: none; }
+  .need-badge { display: inline-flex; align-items: center; gap: 3px; font: 600 16px var(--num); color: #374151; white-space: nowrap; }
+  .need-badge svg { width: 17px; height: 17px; flex: none; }
+  .need-badge .ico-lock { color: #8A8F99; width: 14px; height: 14px; }
+  .need-badge .ico-cat { color: #E8922A; }
+  .need-badge b { font-weight: 700; color: #C2410C; }
+  .need-badge__goal { color: #374151; }
+  .need-bar { display: block; height: 6px; margin-top: 3px; border-radius: 999px; background: #CFD3DA; overflow: hidden; }
+  .need-bar i { display: block; height: 100%; border-radius: 999px; background: #E8922A; }
+  .need-big { display: inline-block; padding: 10px 16px; border-radius: 16px; background: #F1F2F5; }
+  .need-big .need-badge { font-size: 28px; gap: 6px; }
+  .need-big .need-badge svg { width: 30px; height: 30px; }
+  .need-big .need-badge .ico-lock { width: 24px; height: 24px; }
+  .need-big .need-bar { height: 10px; margin-top: 6px; }
+  .nav-chip.is-locked { opacity: 0.75; }
+  .nav-chip__need { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font: 600 14px var(--num); }
+  .nav-chip__need[hidden] { display: none; }
+  .nav-chip__need svg { width: 15px; height: 15px; }
+  .nav-chip__need .ico-lock { width: 12px; height: 12px; }
+  .nav-chip__need .ico-cat { color: #E8922A; }
+  /* 講桌上還沒改的作業有幾張 */
+  .pile-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 6px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink-deep); font: 700 17px var(--num); cursor: pointer; pointer-events: auto; }
+  .pile-tag[hidden] { display: none; }
+  .pile-tag svg { width: 20px; height: 20px; }
+  .zzz--home { padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); font-size: 26px; }
+  /* 跟貓聊天 */
+  .chat-line { margin-top: 10px; padding: 12px 16px; border-radius: 18px; background: var(--sun-pale); font-size: var(--zy-2); line-height: 1.6; color: var(--text); }
+  .chat-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .chat-options .sticker { min-height: 58px; justify-content: center; font-size: var(--zy-3); white-space: normal; }
+  .chat-more { margin-top: 8px; }
+  /* 島主也來玩的按鈕 */
+  .dock-owner { align-self: flex-start; min-height: 40px; margin-top: 4px; padding: 0 14px; font-size: 15px; }
+  .race-side { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  .race-owner { min-height: 44px; font-size: 16px; }
+  .cat-tag--owner { background: var(--ink); color: #fff; font-size: 14px; }
+  .island-pill--owner { background: var(--sun-pale); }
+  .cloud-box { margin-top: 12px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 16px; background: var(--paper); }
+  .cloud-box__title { font-size: var(--zy-2); color: var(--ink-deep); }
+  .cloud-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
+  .cloud-code b { font: 600 calc(var(--zy) * 1.1) / 1.2 var(--num); letter-spacing: 0.08em; color: var(--ink-deep); }
+  .cloud-code .sticker { min-height: 44px; font-size: var(--zy-3); }
+  .cloud-note { margin-top: 6px; font-size: var(--zy-3); line-height: 1.5; color: var(--text-2); }
+  .cloud-status { margin-top: 6px; font-size: var(--zy-3); color: var(--low-deep); }
+  .cloud-box .sticker--solid { min-height: 52px; margin-top: 8px; font-size: var(--zy-3); }
+  .cloud-box .link-btn { display: block; margin-top: 6px; }
+  .cloud-restore { margin-top: 8px; }
+  .cloud-restore .profile-input { font-family: var(--num); letter-spacing: 0.04em; text-transform: uppercase; }
+  .cloud-restore .profile-input::placeholder { font-family: var(--round); letter-spacing: 0; text-transform: none; }
+  .cloud-restore .sticker { min-height: 52px; font-size: var(--zy-3); }
+  .cloud-restore .sticker:disabled { opacity: 0.4; cursor: default; }
+
+  /* 左上多了錢包：畫面不夠寬的時候，提示放到工具列下面，才不會蓋住電和金幣 */
+  @media (max-width: 1400px) {
+    .toast { top: 140px; }
+  }
+  @media (max-width: 899px) {
+    .card {
+      position: fixed; z-index: 30; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 72%;
+      border-width: 3px 0 0; border-radius: 26px 26px 0 0; box-shadow: 0 -6px 24px rgba(42, 52, 144, 0.2);
+      --pad-b: calc(20px + env(safe-area-inset-bottom, 0px)); padding-left: var(--gutter-l); padding-right: var(--gutter-r); padding-bottom: var(--pad-b);
+    }
+    #report-card { z-index: 31; }
+    .toast { z-index: 32; }
+  }
+  @media (max-width: 699px) {
+    body { font-size: 16px; }
+    #diary-card, #learn-card, #lesson-card, #story-card, #report-card, #profile-card, #home-card, #chat-card, #shop-card { --zy: 23px; }
+    /* 手機太窄：翻頁和「唸給我聽」只留圖示，字還在、讀螢幕的軟體唸得到；「蓋掌印」留字 */
+    #diary-prev span, #diary-next span, #diary-read span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .plate { padding: 4px 12px 4px 6px; gap: 6px; }
+    .stamp { width: 40px; height: 40px; }
+    .plate__name { font-size: 20px; }
+    .plate__sub { display: none; }
+    .tool__label { display: none; }
+    .toolbar { gap: 5px; }
+    .toolbar .sticker { padding: 0 8px; }
+    .hud { gap: 8px; }
+    .hud__top { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .wallet { min-height: 36px; gap: 10px; padding: 0 12px 0 8px; }
+    .wallet__item b { font-size: 19px; }
+    .shop-item { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; }
+    .shop-item__icon { width: 46px; height: 46px; }
+    .shop-buy { min-width: 86px; min-height: 52px; }
+    .mini-board { width: 140px; padding: 8px 10px 10px; }
+    .mini-board__title { font-size: 14px; }
+    .mini-board__more { display: none; }
+    .mini-row { grid-template-columns: 24px minmax(0, 1fr); }
+    .mini-row .medal { width: 24px; height: 24px; }
+    .mini-row__cm { grid-column: 2; font-size: 16px; }
+    .mini-row:nth-child(n + 2) { display: none; }
+    .toast { top: 124px; }
+    .toast__title { font-size: 21px; }
+    .dock { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; padding: 12px 14px; border-radius: 24px; }
+    .dock__side { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; column-gap: 12px; }
+    .dock__who { font-size: 20px; }
+    .dock__hint { display: none; }
+    .jump { width: 108px; height: 108px; }
+    .jump__face svg { width: 34px; height: 34px; }
+    .jump__label { font-size: 17px; }
+    .sticker { min-height: 42px; font-size: 16px; padding: 0 14px; }
+    .dock--stage { grid-template-columns: minmax(0, 1fr); }
+    .tricks { justify-content: space-between; gap: 6px; }
+    .trick { flex: 1 1 0; width: auto; min-width: 0; font-size: 14px; }
+    .trick__icon { width: 52px; height: 52px; }
+    .trick__icon svg { width: 26px; height: 26px; }
+    .paw-btn { min-width: 60px; }
+    /* 島主之家三顆按鈕放不下一排：「出門逛島」自己一整排 */
+    .home-actions { grid-template-columns: 1fr 1fr; }
+    .home-actions .sticker { min-height: 54px; }
+    #home-go { grid-column: 1 / -1; }
+    .home-actions--sleepy { grid-template-columns: 1fr 1fr 1fr; }
+    .home-actions--sleepy .sticker { padding: 0 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card, .toast, .peak-tag, .meow { animation: none; }
+    .zzz, .lost-mark, .speech, .trick-tag, .heart, .notes, .paw-print--new, .trick.is-nope .trick__icon, .sheet__seal, .pencil::after, .tip, .grade.is-nope, .shop-buy.is-nope, .wallet.is-bump, .shop-item__icon.is-eaten, .shop-item__icon.is-drunk { animation: none; }
+    .sticker, .jump__face, .trick__icon, .paw-btn { transition: none; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "./logic.js": "./logic.js?v=islands-14",
+    "./adopt-20h.js": "./adopt-20h.js?v=1",
+    "./profile.js": "./profile.js?v=islands-14",
+    "./scene.js": "./scene.js?v=carols-2",
+    "./map-labels.js": "./map-labels.js?v=toys-13",
+    "./avatar.js": "./avatar.js?v=toys-13",
+    "./weather-scene.js": "./weather-scene.js?v=toys-13",
+    "./forest.js": "./forest.js?v=toys-13",
+    "./props.js": "./props.js?v=toys-13",
+    "./village.js": "./village.js?v=choir-1",
+    "./coats.js": "./coats.js?v=toys-13",
+    "./patterns.js": "./patterns.js?v=toys-13",
+    "./lod.js": "./lod.js?v=toys-13",
+    "./garden.js": "./garden.js?v=toys-13",
+    "./parcel.js": "./parcel.js?v=toys-13",
+    "./hills.js": "./hills.js?v=toys-13",
+    "./tide.js": "./tide.js?v=toys-13",
+    "./figurines.js": "./figurines.js?v=toys-13",
+    "./houses.js": "./houses.js?v=toys-13",
+    "./playsets.js": "./playsets.js?v=toys-13",
+    "./park.js": "./park.js?v=toys-13",
+    "three": "./three/build/three.module.js",
+    "three/addons/": "./three/examples/jsm/"
+  }
+}
+</script>
+<link rel="stylesheet" href="island.css?v=2.1">
+<style>
+  #cancel-birthday {position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9999; box-shadow:0 0 0 100vmax #52254870; min-width:245px;}
+  #birthday, #choir-count { font: bold 17px var(--round); border-radius: 24px; border: 3px solid white; padding: 10px 14px; background: #d73962; color: white; box-shadow: 0 4px #992048; min-height: 46px; margin-bottom: 5px; }
+  .stage-songs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .stage-songs button { display:flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap; }
+  .stage-songs #birthday, #carols { padding:5px 3px; font:bold clamp(14px,3.8vw,16px)/1.2 var(--round); }
+  .stage-songs i { font:normal 22px/1 var(--round); }
+  .stage-songs small { display:block; font:13px/1.2 var(--round); }
+  #carols, #sound-room #room-carols-stop { background:#10725b; color:white; border:3px solid white; border-radius:24px; box-shadow:0 4px #074635; min-height:46px; margin-bottom:5px; }
+  #carols[aria-pressed=true] { background:#fff0b3; color:#174d41; border-color:#10725b; }
+  #carols[aria-pressed=true] i { font-size:0; }
+  #carols[aria-pressed=true] i::before { content:'♫'; font-size:20px; }
+  #sound-room #room-carols-stop { align-self:center; padding:0 18px; min-height:42px; flex:none; }
+  @media(min-width:700px) { #stage-dock { width:min(820px,100%); } }
+  @media(max-width:775px) {
+    #stage-dock .trick { width:58px; }
+    #stage-dock .trick__icon { width:48px; height:48px; }
+  }
+  @media(max-height:680px) and (max-width:699px) {
+    #stage-dock { padding:7px 10px; gap:6px; }
+    #stage-dock .dock__info { display:grid; grid-template-columns:1fr auto; align-items:center; }
+    #stage-dock .stage-songs { grid-column:1/-1; }
+    #stage-dock .dock__next { display:none; }
+    #stage-who { font-size:15px; }
+    #stage-owner { font-size:14px; padding:0 9px; min-height:36px; margin:0; }
+    #stage-dock .tricks { gap:3px; }
+    #stage-dock .trick__icon { width:40px; height:40px; }
+  }
+  @media(max-height:490px) and (min-width:570px) {
+    #stage-dock { display:flex; padding:6px 10px; gap:8px; }
+    #stage-dock .dock__info { flex:1; }
+    #stage-dock .tricks { gap:5px; }
+    #stage-dock .trick { flex:auto; width:clamp(44px,7vw,58px); }
+    #stage-dock .trick__icon { width:44px; height:44px; }
+    #stage-owner { margin:0; min-height:36px; }
+  }
+  @media(max-height:490px) and (min-width:760px) {
+    #stage-dock .dock__info { display:flex; flex-direction:row; align-items:center; }
+    #stage-dock .stage-songs { flex:1; }
+    #stage-owner { align-self:center; padding:0 8px; }
+  }
+  #choir-count { position:absolute; z-index:20; right:var(--gutter-r); top: 36%; color:#652f49; background:#fff2bf; font-size:16px; padding:6px; }
+  .concert > :not(.scene), .concert .scene-labels { visibility:hidden!important; }
+  .concert .scene-labels * { visibility:hidden!important; }
+  @media(max-height:490px) { #stage-dock .dock__next, #stage-dock .dock__who { display:none; } }
+</style>
+<link rel="stylesheet" href="fonts.css"><style>
+/* Keep the icon and label centered even with the phonetic font. */
+.sticker.play-menu {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+  line-height:1.35; text-decoration:none; color:var(--ink-deep); background:#fff0ac;
+  white-space:nowrap; touch-action:manipulation;
+}
+.sticker.play-menu:hover { background:#ffe383 }
+.sticker.play-menu:focus-visible { outline:3px solid var(--ink); outline-offset:4px }
+#home-card .play-menu, #learn-card .play-menu {
+  min-height:54px; padding:8px 16px; margin:12px 0; gap:9px;
+  font-size:clamp(18px,var(--zy-2),23px);
+}
+#home-card .play-menu { width:100% }
+@media(min-width:700px) and (max-width:1179px) {
+  .toolbar .play-menu { padding-inline:1px; font-size:14px }
+}
+/* Leave room for the phonetic glyphs and avoid orphaned characters. */
+#home-actions .sticker { text-wrap:balance; line-height:1.35 }
+@media(min-width:700px) {
+  #home-actions .sticker { font-size:19px }
+  #home-actions:not(:has(#home-read[hidden])) { grid-template-columns:1.22fr 1fr 1fr 1.2fr }
+}
+@media(min-width:900px) and (max-width:1179px) {
+  .hud .toolbar .sticker { padding-block:3px; line-height:1.2; gap:2px }
+}
+/* Give the sheet its own room above the sticky grading buttons on tablets. */
+@media(min-width:700px) {
+  #app #learn-card {
+    z-index:29; left:50%; top:50%; bottom:auto; translate:-50% -50%;
+    max-height:calc(100% - 50px); width:min(960px,calc(100% - 42px));
+    border-radius:25px; box-shadow:0 5px #2a3490,0 0 0 150vmax #17363066;
+  }
+  #learn-card .sheet__fig svg{max-height:clamp(100px,18vh,145px)}
+}
+@media(min-width:900px) and (max-height:680px) {
+  #app #learn-card{--zy:24px; padding-top:10px;--pad-b:12px}
+  #app #learn-card .sheet__fig svg{max-height:98px}
+}
+#sheet-dot{width:42px;height:42px;background-size:contain;background-position:center;background-repeat:no-repeat;border:0;box-shadow:none}
+</style></head>
+<body>
+<div id="gather" role="status"><img width="96" height="96" src="portraits/cat.webp" alt=""><strong>貓咪們正在集合…</strong></div>
+<div class="app" id="app">
+  <div class="scene" id="scene" role="img" aria-label="桐桐貓貓島 3D 地圖：中間是貓貓之家，左上是高階跳臺、上面中間是表演區、右上是中階跳臺和多多紙箱區、右邊是低階跳臺和日記區，最左上角是有黑板的學習數學島，下面有魚池公園和合體公園，左下是排行榜島，下面中間是島主之家，最下面是有七條跑道的跑步田徑場島，它的左邊是有條紋遮陽棚攤子的貓貓商店，島和島之間用木板橋連起來，島上全都是貓，還有一隻綁頭帶、兩腳走路的貓貓教練，和一隻戴眼鏡的貓貓老師；貓貓商店有一位小女孩店員。"></div>
+
+  <header class="hud">
+    <div class="hud__top">
+    <div class="plate">
+      <svg class="stamp" viewBox="0 0 120 120" aria-hidden="true">
+        <g fill="#fff" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+          <circle cx="37" cy="24" r="11"/><circle cx="83" cy="24" r="11"/>
+          <path d="M30 52a30 30 0 0 1 60 0z"/>
+        </g>
+        <g fill="currentColor"><circle cx="49" cy="41" r="3.6"/><circle cx="71" cy="41" r="3.6"/><circle cx="60" cy="31" r="2.2"/><circle cx="51" cy="29" r="1.8"/><circle cx="69" cy="29" r="1.8"/></g>
+        <rect x="10" y="50" width="100" height="58" rx="29" fill="#fff" stroke="currentColor" stroke-width="5"/>
+        <text x="60" y="81" text-anchor="middle" dominant-baseline="middle" font-size="44" fill="currentColor" font-family="Huninn, PingFang TC, sans-serif">桐</text>
+      </svg>
+      <div>
+        <h1 class="plate__name">桐桐貓貓島</h1>
+        <p class="plate__sub" id="plate-sub">領養貓貓，一起玩的島</p>
+      </div>
+    </div>
+    <button class="wallet" id="wallet" type="button" aria-label="島主的電和小魚金幣，按一下去貓貓商店">
+      <span class="wallet__item wallet__item--power"><span class="wallet__bolt" aria-hidden="true">⚡</span><b id="wallet-power">30</b><small>／30</small></span>
+      <span class="wallet__item"><svg class="coin" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F7C531" stroke="#C99000" stroke-width="3"/><g fill="none" stroke="#8A5A00" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="21" cy="24" rx="11" ry="7.5"/><path d="M32 24l8-6.5v13z"/></g><circle cx="16.5" cy="22.5" r="1.8" fill="#8A5A00"/></svg><b id="wallet-coins">0</b></span>
+    </button>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="島上工具">
+      <button class="sticker" id="profile-open" type="button" aria-label="島主卡">
+        <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+        <span class="tool__label" id="profile-label">島主卡</span>
+        <span class="nav-chip__badge" id="profile-badge" hidden></span>
+      </button>
+      <button class="sticker" id="help-open" type="button" aria-label="怎麼玩">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.5M12 17v.1"/></svg>
+        <span class="tool__label">怎麼玩</span>
+      </button>
+      <button class="sticker" id="sound-toggle" type="button" aria-pressed="true" aria-label="聲音">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path id="sound-wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+        <span class="tool__label" id="sound-label">聲音開</span>
+      </button>
+      <button class="sticker" id="weather-open" type="button" aria-label="島上天氣" aria-controls="weather-card" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M13 3v2M6 6l1.5 1.5M19 6l-1.5 1.5M4 13h2m13 0h2"/><path d="M8.5 12a4.5 4.5 0 1 1 9 0M6 20h11a3.5 3.5 0 0 0 0-7c-.3 0-.7 0-1 .1a5 5 0 0 0-9.1 1.9A2.6 2.6 0 1 0 6 20Z"/>
+        </svg>
+        <span class="tool__label">天氣</span>
+      </button>
+      <a class="sticker play-menu" href="./play.html" aria-label="回主選單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span class="tool__label">回主選單</span></a><button class="sticker" id="report-open" type="button" aria-label="回報問題" aria-controls="report-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>
+        <span class="tool__label">回報問題</span>
+      </button>
+    </div>
+  </header>
+
+  <button class="mini-board" id="mini-board" type="button" aria-label="打開排行榜">
+    <span class="mini-board__title">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0zM5 4h2v2.5A3.5 3.5 0 0 1 4 10a3 3 0 0 1-2-3V4zm14 0h3v3a3 3 0 0 1-2 3 3.5 3.5 0 0 1-3-3.5V4zM11 14h2v3h3v4H8v-4h3z"/></svg>
+      這次跳最高
+      <span class="mini-board__more">看全部</span>
+    </span>
+    <ol class="mini-board__list" id="mini-list"></ol>
+    <span class="mini-board__empty" id="mini-empty">貓貓正在暖身，馬上就有成績</span>
+  </button>
+
+  <div class="stick" id="stick" hidden aria-hidden="true"><span class="stick__knob" id="stick-knob"></span></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <p class="toast__title" id="toast-title"></p>
+    <p class="toast__text" id="toast-text"></p>
+  </div>
+
+  <div class="bottom" id="bottom">
+    <section class="dock" id="dock" hidden aria-label="跳臺按鈕">
+      <div class="dock__info">
+        <p class="dock__level" id="dock-level"></p>
+        <p class="dock__who" id="dock-who"></p>
+        <p class="dock__next" id="dock-next"></p>
+        <button class="sticker dock-owner" id="dock-owner" type="button" hidden>換我跳</button>
+      </div>
+      <button class="jump" id="jump-btn" type="button" disabled aria-label="按住蓄力，放開就跳">
+        <svg class="jump__ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="jump__track" cx="60" cy="60" r="54"/>
+          <circle class="jump__perfect" cx="60" cy="60" r="54"/>
+          <circle class="jump__fill" id="jump-fill" cx="60" cy="60" r="54"/>
+        </svg>
+        <span class="jump__face">
+          <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+          <span class="jump__label" id="jump-label">等一下</span>
+        </span>
+      </button>
+      <div class="dock__side">
+        <p class="dock__hint" id="dock-hint"></p>
+        <p class="dock__best" id="dock-best"></p>
+        <p class="dock__result" id="dock-result" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="dock dock--stage" id="stage-dock" hidden aria-label="表演區按鈕">
+      <div class="dock__info">
+        <div class="stage-songs">
+          <button type="button" id="birthday" aria-label="一起唱生日快樂歌"><i aria-hidden="true">🎂</i><span>生日快樂歌<small>許願拍照</small></span></button>
+          <button type="button" id="carols" aria-pressed="false"><i aria-hidden="true">🎄</i><span><strong>耶誕合唱</strong><small>三首連播</small></span></button>
+        </div>
+        <p class="dock__who" id="stage-who" aria-live="polite"></p>
+        <button class="sticker dock-owner" id="stage-owner" type="button" hidden>我也要上臺</button>
+        <p class="dock__next" id="stage-next"></p>
+      </div>
+      <div class="tricks" role="group" aria-label="叫臺上的貓表演">
+        <button class="trick" type="button" data-trick="spin" disabled>
+          <span class="trick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5v4h-4"/></svg></span>
+          <span class="trick__label">轉圈圈</span>
+        </button>
+        <button class="trick" type="button" data-trick="wave" disabled>
+          <span class="trick__icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span>
+          <span class="trick__label">揮手</span>
+        </button>
+        <button class="trick" type="button" data-trick="flip" disabled>
+          <span class="trick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18c0-7 3-12 7-12s6 3 6 6-2.5 4-4.5 4S10 14.5 10 12.5"/><path d="M3 15l2 3 3-2"/></svg></span>
+          <span class="trick__label">翻跟斗</span>
+        </button>
+        <button class="trick" type="button" data-trick="sing" disabled>
+          <span class="trick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5l11-2v13.2a3 3 0 1 1-2-2.8V6.1l-7 1.3v10.3a3 3 0 1 1-2-2.8z"/></svg></span>
+          <span class="trick__label">唱歌</span>
+        </button>
+        <button class="trick trick--clap" type="button" id="clap-btn">
+          <span class="trick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.7a4.2 4.2 0 0 1 7.5 2.8c0 5.6-7.5 10-7.5 10z"/></svg></span>
+          <span class="trick__label">拍手</span>
+        </button>
+      </div>
+    </section>
+    <section class="dock dock--race" id="race-dock" hidden aria-label="跑步比賽">
+      <div class="dock__info">
+        <p class="dock__level">跑步田徑場島</p>
+        <p class="dock__who" id="race-who" aria-live="polite"></p>
+        <p class="dock__next" id="race-next"></p>
+      </div>
+      <div class="race-side">
+        <button class="sticker sticker--solid race-go" id="race-go" type="button" disabled>開始比賽</button>
+        <button class="sticker race-owner" id="race-owner" type="button" hidden>我也要跑</button>
+      </div>
+    </section>
+    <nav class="island-nav" id="island-nav" aria-label="去哪座島"></nav>
+  </div>
+
+  <article class="card" id="story-card" hidden aria-labelledby="story-title">
+    <div class="card__head">
+      <span class="trophy-chip story-chip" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span>
+      <div>
+        <p class="card__label">島的故事</p>
+        <h2 class="card__title" id="story-title">歡迎來到桐桐貓貓島！</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <figure class="island-sketch">
+      <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島：有三座跳臺、表演區和魚池，島與島之間用木板橋連起來。" width="1200" height="786" loading="lazy">
+      <figcaption id="story-sketch-credit">島的設計師是小學生桐桐。這是她畫的第二版設計圖。</figcaption>
+    </figure>
+    <div class="story" id="story-text">
+      <p>有些家貓被丟掉以後，變成了流浪貓。很愛貓的桐桐，想給牠們一個家。</p>
+      <p>現在你是這座島的島主，可是島上還沒有貓。到右下角的貓貓領養島，找假扮成貓的人領養第一批貓貓吧！</p>
+      <p>島上的貓越多，開放的島就越多。領養的貓要照顧牠一輩子喔！</p>
+    </div>
+    <div class="story-actions">
+      <button class="sticker" id="story-read" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+        <span id="story-read-label">唸給我聽</span>
+      </button>
+      <button class="sticker sticker--solid" id="story-start" type="button" data-close>開始探險</button>
+    </div>
+  </article>
+
+  <article class="card" id="help-card" hidden aria-labelledby="help-title">
+    <div class="card__head">
+      <div>
+        <p class="card__label">桐桐貓貓島</p>
+        <h2 class="card__title" id="help-title">怎麼玩</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <figure class="island-sketch">
+      <img src="sketch.jpg" alt="桐桐用鉛筆畫的貓貓島設計圖：中間是有「桐」字招牌的房子，周圍有三座跳臺、有階梯舞臺的表演區、畫滿小紙箱的多多紙箱區、有書桌的日記區、有魚池的合體公園、兩座公園和 1、2、3 名的頒獎臺，用木板橋連起來，到處都是貓。" width="1200" height="786" loading="lazy">
+      <figcaption>島的設計師是小學生桐桐。這是她畫的第二版設計圖。</figcaption>
+    </figure>
+    <section class="story-box" aria-labelledby="story-box-title">
+      <p class="story-box__title" id="story-box-title">島的故事</p>
+      <p>這是一座桐桐貓貓群島。來到這裡，你就是<span id="help-who">這座島的島主</span>，貓貓都是你的島民。可以在不同的島上做不同的事，自由探險。</p>
+      <p>桐桐很愛貓。有些人養了貓，養一養就不要牠了，家貓就變成了流浪貓。桐桐把這些流浪貓接到島上照顧，大家一起玩耍、一起遊戲、一起學習。</p>
+      <p>這座島是照桐桐自己畫的設計圖做的，在桐爸的幫忙下，變成一座真的可以玩的島，開放給大家一起來玩。</p>
+    </section>
+    <ul class="help-list">
+      <li><span class="help-icon" aria-hidden="true">領</span><span><b>貓貓領養島</b>一開始島上沒有貓。假扮成貓的人會先給你 3 隻，每隻有一顆骰子，可以重骰一次換一隻。之後每天有 3 隻貓可以領養，一次選 1 隻，等 20 小時就會到家。第 4、5 隻各要 10 個小魚金幣，第 6～10 隻各要 25 個，第 11 隻起各要 50 個。島上最多 100 隻，領養的貓不能換，要照顧牠一輩子。</span></li>
+      <li><span class="help-icon" aria-hidden="true">開</span><span><b>貓越多，島越多</b>還沒開放的島用柵欄圍起來，裡面在施工，看不出來是什麼島。名牌上的貓臉和數字，是島上現在有幾隻貓、要幾隻才會開放。外圍的步道和橋還是可以走。貓夠多了就會蓋好，假扮成貓的人會介紹這座島。</span></li>
+      <li data-need="park1"><span class="help-icon" aria-hidden="true">家</span><span><b>島主之家</b>這是你的家。回到島上會先來這裡，聽最近島上的新鮮事，還可以選島主的樣子：大人、小孩、男生、女生，或是貓。想照原本的方式玩，就按「在家看島」，島主會待在家裡。</span></li>
+      <li data-need="park1"><span class="help-icon" aria-hidden="true">走</span><span><b>出門逛島</b>按「出門逛島」或「跟著島主走」，點地上島主就走過去，也可以推左下角的搖桿走路。點貓貓可以跟牠聊天、摸摸牠。</span></li>
+      <li data-need="low stage track combo park2"><span class="help-icon" aria-hidden="true">玩</span><span><b>島主也來玩</b><span data-need="low">跳臺按「換我跳」。</span><span data-need="stage">表演區按「我也要上臺」。</span><span data-need="track">跑步田徑場島按「我也要跑」。</span><span data-need="combo park2">公園可以坐下來休息。</span></span></li>
+      <li data-need="low"><span class="help-icon" aria-hidden="true">⚡</span><span><b>島主的電</b>島主有 30 個電，左上角看得到還有幾個。玩一次要用電：<span data-need="track">跑步田徑場「我也要跑」20 個、</span><span data-need="high">高階跳臺 10 個、</span><span data-need="mid">中階 5 個、</span>低階 3 個<span data-need="learn">，改作業不用電</span>。電不夠就不能玩，隔天也不會自己補滿，要<span data-need="shop">去貓貓商店買吃的，或是</span>回家睡覺。</span></li>
+      <li data-need="low learn track"><span class="help-icon" aria-hidden="true"><svg class="coin" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F7C531" stroke="#C99000" stroke-width="3"/><g fill="none" stroke="#8A5A00" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="21" cy="24" rx="11" ry="7.5"/><path d="M32 24l8-6.5v13z"/></g><circle cx="16.5" cy="22.5" r="1.8" fill="#8A5A00"/></svg></span><span><b>小魚金幣</b>玩了就有小魚金幣。<span data-need="track">跑步前三名 15 個、其他 10 個。</span><span data-need="high">高階跳臺破紀錄 20 個、完美跳 10 個、其他 3 個。</span><span data-need="mid">中階 5、3、1 個。</span><span data-need="low">低階破紀錄 3 個、完美跳 2 個。</span><span data-need="learn">作業一次就改對，一張 1 個。</span><span data-need="low">破紀錄是比這座跳臺以前最高的那一次還高。</span></span></li>
+      <li data-need="shop"><span class="help-icon" aria-hidden="true">店</span><span><b>貓貓商店</b>用小魚金幣買東西，買了島主馬上吃掉、喝掉：水果 5 個金幣補 15 個電，水 3 個金幣補 10 個電，果汁 10 個金幣補 10 個電。電最多 30 個。</span></li>
+      <li data-need="park1"><span class="help-icon" aria-hidden="true">z</span><span><b>回家睡覺</b>在島主之家按「回家睡覺」，每 1 分鐘補 1 個電，補到 30 個。關掉網頁也照算，睡覺的時候不能玩要用電的遊戲，按「起床」就可以出門。</span></li>
+      <li data-need="low"><span class="help-icon" aria-hidden="true">1</span><span><b>選一座跳臺</b>點下面的跳臺按鈕，鏡頭會飛過去。</span></li>
+      <li data-need="low"><span class="help-icon" aria-hidden="true">2</span><span><b>按住大按鈕，放開就跳</b>貓貓走到跳板前面，按鈕變藍色就可以按。</span></li>
+      <li data-need="low"><span class="help-icon" aria-hidden="true">3</span><span><b>能量條要抓時機</b>低階一直按住就會滿<span data-need="mid">；<span data-need="high">中階和高階</span><span data-need="mid" data-hide="high">中階</span>的能量條會上上下下，最滿的時候放開跳最高</span>。</span></li>
+      <li data-need="low"><span class="help-icon" aria-hidden="true">4</span><span><b>完美跳會翻跟斗</b>能量條碰到黃色那一段放開，貓貓會在空中翻一圈。</span></li>
+      <li data-need="rank"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10v6a5 5 0 0 1-10 0zM11 14h2v3h3v4H8v-4h3z"/></svg></span><span><b>排行榜</b>可以看跳高<span data-need="track">，也可以看跑步</span>。每隻貓只算牠跳最高<span data-need="track">、跑最快</span>的那一次。頒獎臺上站的是這次跳最高的前三名，第一名戴皇冠。</span></li>
+      <li data-need="stage"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4.5l11-2v13.2a3 3 0 1 1-2-2.8V6.1l-7 1.3v10.3a3 3 0 1 1-2-2.8z"/></svg></span><span><b>表演區</b>點轉圈圈、揮手、翻跟斗、唱歌，臺上的貓就會表演；按拍手，臺下的貓一起拍。點生日蛋糕，就可以跟全島貓咪唱生日快樂歌、許願和拍照。點「耶誕合唱」讓全島的貓一起登臺。輕點畫面可以切換全螢幕、調整音量或邊逛邊聽。</span></li>
+      <li data-need="diary"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>日記區</b>貓貓會把今天做的事寫成日記。按貓掌幫日記蓋掌印，按「唸給我聽」就會唸出來。</span></li>
+      <li data-need="track"><span class="help-icon" aria-hidden="true">7</span><span><b>跑步田徑場島</b>七隻貓各站一條跑道，到齊後按「開始比賽」，跑一圈看誰第一名。跑道外面的草場，也常有貓跑來跑去。</span></li>
+      <li data-need="learn"><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 3.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9.4 19.6 4 21l1.4-5.4z"/></svg></span><span><b>學習數學島</b>點黑板，戴眼鏡的貓貓老師會上課，教一年級上學期的 9 個單元。你在島上玩，貓貓才會寫作業，貓越多寫越快。關掉遊戲或切到背景就暫停，沒改的作業最多留 1000 張。點老師或講台，選想先改的單元，也可以混合改，一次最多改 10 張。你當老師按「寫對了」或「寫錯了」，改錯了老師會提醒你。</span></li>
+      <li data-need="go"><span class="help-icon" aria-hidden="true">棋</span><span><b>圍棋島</b>挑一隻領養的貓貓下圍棋，先累計吃到 5 顆就贏。一場用 5 個電，贏了拿 15 個小魚金幣。小熊老師也會免費教圍棋：氣、吃子、禁著點和打劫。</span></li>
+      <li><span class="help-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span><span><b>島主卡</b>取一個自己的名字。玩過的東西都會一直累積，下次來還在，還可以收集徽章。小遊戲島的進度只保存在這個瀏覽器。</span></li>
+      <li data-need="low"><span class="help-icon" aria-hidden="true">？</span><span><b>貓貓教練</b>頭上綁頭帶、用兩隻腳走路。看到晃來晃去、頭上冒「？」的貓，就會叫牠去跳臺跳。</span></li>
+      <li data-need="home"><span class="help-icon" aria-hidden="true">z</span><span><b>累了就休息</b>貓貓累了會回貓貓之家睡覺<span data-need="combo park2">，也會去公園休息</span><span data-need="boxes">，還會躲進多多紙箱區的紙箱</span>。點一下貓貓<span data-need="boxes">或紙箱</span>，牠會跟你打招呼。</span></li>
+    </ul>
+    <section class="designer" aria-labelledby="designer-title">
+      <p class="designer__name" id="designer-title">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><g fill="#fff" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><circle cx="37" cy="24" r="11"/><circle cx="83" cy="24" r="11"/><path d="M30 52a30 30 0 0 1 60 0z"/></g><g fill="currentColor"><circle cx="49" cy="41" r="3.6"/><circle cx="71" cy="41" r="3.6"/></g><rect x="10" y="50" width="100" height="58" rx="29" fill="#fff" stroke="currentColor" stroke-width="5"/><text x="60" y="81" text-anchor="middle" dominant-baseline="middle" font-size="44" fill="currentColor" font-family="Huninn, PingFang TC, sans-serif">桐</text></svg>
+        島的設計師：桐桐
+      </p>
+      <p>這座島照桐桐畫的設計圖做，島的形狀、位置和木板橋，都跟她畫的一樣。她後來又一直畫新的島、寫新的規則。島上的樹是開白花的油桐樹。</p>
+      <p data-need="track">桐桐畫的第一張設計圖有十一座島、二十座木板橋。第二次她又加了表演區、多多紙箱區、日記區、合體公園，還有貓貓教練；後來又說要一座學習數學島，放在高階跳臺上面；再後來又畫了一張跑步田徑場島，有七條跑道和一大片草場；又寫了一張島主的電、小魚金幣和貓貓商店的規則，還畫了商店和店員。最新的一張，畫的是貓貓領養島和貓貓考試島。</p>
+    </section>
+  </article>
+
+  <article class="card" id="island-card" hidden aria-labelledby="island-title">
+    <div class="card__head">
+      <div>
+        <p class="card__label" id="island-label"></p>
+        <h2 class="card__title" id="island-title"></h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="card__lede" id="island-lede"></p>
+    <p class="card__text" id="island-text"></p>
+    <p class="card__sub" id="island-count"></p>
+    <div class="chips" id="island-cats"></div>
+    <div class="card__actions"><button class="sticker" id="island-sit" type="button" hidden>坐下來休息</button></div>
+  </article>
+
+  <article class="card" id="cat-card" hidden aria-labelledby="cat-name">
+    <div class="card__head">
+      <span class="cat-swatch" id="cat-swatch" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="rgba(34,37,58,0.55)"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+      </span>
+      <div>
+        <p class="card__label" id="cat-coat"></p>
+        <h2 class="card__title" id="cat-name"></h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <dl class="facts">
+      <dt>個性</dt><dd id="cat-personality"></dd>
+      <dt>現在</dt><dd id="cat-doing"></dd>
+      <dt>最高紀錄</dt><dd id="cat-best"></dd>
+      <dt>跑最快</dt><dd id="cat-run"></dd>
+    </dl>
+    <div class="level-bests" id="cat-levels"></div>
+    <div class="card__actions">
+      <button class="sticker sticker--solid" id="cat-follow" type="button">跟著牠走</button>
+      <button class="sticker" id="cat-diary" type="button" hidden>看牠的日記</button>
+    </div>
+  </article>
+
+  <article class="card" id="diary-card" hidden aria-labelledby="diary-title">
+    <div class="card__head">
+      <span class="trophy-chip book-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5C5.5 4 8.6 4 11 5.6V20c-2.4-1.4-5.5-1.4-8 0zM21 5.5C18.5 4 15.4 4 13 5.6V20c2.4-1.4 5.5-1.4 8 0z"/></svg></span>
+      <div>
+        <p class="card__label">日記區</p>
+        <h2 class="card__title" id="diary-title">貓貓日記</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="card__text" id="diary-writers"></p>
+    <p class="empty" id="diary-empty" hidden>還沒有日記。貓貓正在書桌前寫，寫好就會出現在這裡。</p>
+    <section class="page" id="diary-page" aria-live="polite">
+      <header class="page__head">
+        <span class="page__who"><i class="dot" id="diary-dot"></i><span><b id="diary-cat"></b>的日記</span></span>
+        <span class="page__new" id="diary-new" hidden>新的！</span>
+        <span class="page__date" id="diary-date"></span>
+      </header>
+      <div class="page__lines" id="diary-lines"></div>
+      <div class="page__paws" id="diary-paws" aria-hidden="true"></div>
+      <div class="page__foot">
+        <p class="page__count" id="diary-paw-count"></p>
+        <span class="diary-index" id="diary-index"></span>
+      </div>
+    </section>
+    <div class="card__dock">
+      <div class="diary-controls" id="diary-controls">
+        <button class="paw-btn" id="diary-prev" type="button" aria-label="上一篇">
+          <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+          <span>上一篇</span>
+        </button>
+        <button class="paw-btn paw-btn--stamp" id="diary-stamp" type="button">
+          <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+          <span>蓋掌印</span>
+        </button>
+        <button class="paw-btn paw-btn--read" id="diary-read" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+          <span id="diary-read-label">唸給我聽</span>
+        </button>
+        <button class="paw-btn" id="diary-next" type="button" aria-label="下一篇">
+          <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+          <span>下一篇</span>
+        </button>
+      </div>
+    </div>
+  </article>
+
+  <article class="card card--learn" id="learn-card" hidden aria-labelledby="learn-title">
+    <div class="card__head">
+      <span class="trophy-chip learn-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 3.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9.4 19.6 4 21l1.4-5.4z"/></svg></span>
+      <div>
+        <p class="card__label">學習數學島</p>
+        <h2 class="card__title" id="learn-title">桐桐老師改作業</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <div class="learn-main" id="learn-main">
+      <section class="sheet" id="sheet" aria-live="polite">
+        <div id="sheet-body">
+          <header class="sheet__head">
+            <span class="sheet__who"><i class="dot" id="sheet-dot"></i><span><b id="sheet-cat"></b>的作業</span></span>
+            <button class="read-btn" id="learn-read" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+              <span id="learn-read-label">唸題目</span>
+            </button>
+          </header>
+          <p class="sheet__q" id="sheet-q"></p>
+          <div class="sheet__fig" id="sheet-fig"></div>
+          <p class="sheet__ans"><span id="sheet-ans-label"></span><b class="pencil" id="sheet-ans"></b><span class="sheet__fix" id="sheet-fix" hidden></span><span class="sheet__seal" id="sheet-seal" hidden aria-hidden="true">桐</span></p>
+        </div>
+        <div class="sheet__done" id="sheet-done" hidden>
+          <p class="sheet__done-title" id="sheet-done-title"></p>
+          <p class="sheet__done-text" id="sheet-done-text"></p><a class="sticker play-menu" href="./play.html" aria-label="回主選單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>回主選單</span></a>
+        </div>
+      </section>
+      <div class="learn-side">
+        <div class="learn-bar">
+          <ol class="learn-dots" id="learn-dots" aria-label="這一疊作業"></ol>
+        </div>
+        <p class="learn-unit" id="learn-unit"><span class="sheet__unit" id="sheet-unit"></span></p>
+        <div class="tip" id="learn-tip" hidden>
+          <span class="tip__face" aria-hidden="true">
+            <svg viewBox="0 0 64 64">
+              <path d="M12 26 9 6l17 11zM52 26l3-20-17 11z" fill="#A4A9B1"/>
+              <circle cx="32" cy="36" r="22" fill="#A4A9B1"/>
+              <path d="M22 18c3 3 3 7 0 10M42 18c-3 3-3 7 0 10" stroke="#7F858E" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <ellipse cx="32" cy="45" rx="11" ry="8" fill="#E6E8EC"/>
+              <circle cx="23" cy="35" r="3" fill="#2B2730"/><circle cx="41" cy="35" r="3" fill="#2B2730"/>
+              <g fill="none" stroke="#2B2730" stroke-width="2.4"><circle cx="23" cy="35" r="7"/><circle cx="41" cy="35" r="7"/><path d="M30 34h4"/></g>
+              <path d="M30 42h4l-2 2.5z" fill="#F08497"/>
+              <path d="M28 47q4 3 8 0" stroke="#2B2730" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div>
+            <p class="tip__who">貓貓老師</p>
+            <p class="tip__text" id="learn-tip-text"></p>
+          </div>
+        </div>
+        <p class="learn-stats" id="learn-stats"></p>
+      </div>
+    </div>
+    <p id="learn-prompt" hidden>想先改哪個單元？<span id="learn-total"></span></p>
+    <div class="unit-grid" id="learn-units" role="group" aria-label="選一個單元改作業" hidden>
+      <button class="sticker sticker--solid" id="learn-more" type="button">混合改 10 張</button>
+    </div>
+    <div class="card__dock" id="learn-dock">
+      <div class="grade-row" id="grade-row">
+        <button class="grade" id="grade-ok" type="button">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><circle cx="20" cy="20" r="14"/></svg>
+          <span>寫對了</span>
+        </button>
+        <button class="grade" id="grade-no" type="button">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M9 9l22 22M31 9L9 31"/></svg>
+          <span>寫錯了</span>
+        </button>
+        <button class="sticker sticker--solid grade-next" id="learn-next" type="button" hidden>下一張</button>
+      </div>
+    </div>
+  </article>
+
+  <article class="card" id="lesson-card" hidden aria-labelledby="lesson-title">
+    <div class="card__head">
+      <span class="trophy-chip learn-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20l2-4M16 20l-2-4M7 9h5M7 12h8"/></svg></span>
+      <div>
+        <p class="card__label">學習數學島</p>
+        <h2 class="card__title" id="lesson-title">貓貓老師上課</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="card__text" id="lesson-intro">這次考試的範圍是一年級上學期的 9 個單元。想先學哪一個？</p>
+    <div class="unit-grid" id="lesson-units" role="group" aria-label="選一個單元"></div>
+    <section class="board" id="lesson-board" hidden aria-live="polite">
+      <header class="board__head">
+        <span class="sheet__unit" id="lesson-unit"></span>
+        <ol class="learn-dots" id="lesson-dots" aria-label="這個單元的頁數"></ol>
+        <button class="link-btn" id="lesson-back" type="button">換單元</button>
+      </header>
+      <h3 class="board__title" id="lesson-page-title"></h3>
+      <div class="board__lines" id="lesson-lines"></div>
+      <div class="board__paper">
+        <div class="sheet__fig" id="lesson-fig"></div>
+        <p class="board__ask"><b class="board__tag">考考你</b><span id="lesson-ask"></span></p>
+        <button class="sticker sticker--solid board__reveal" id="lesson-reveal" type="button">看答案</button>
+        <p class="board__answer" id="lesson-answer" hidden></p>
+      </div>
+    </section>
+    <div class="card__dock" id="lesson-dock" hidden>
+      <div class="diary-controls lesson-controls">
+        <button class="paw-btn" id="lesson-prev" type="button">
+          <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+          <span>上一頁</span>
+        </button>
+        <button class="paw-btn paw-btn--read" id="lesson-read" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+          <span id="lesson-read-label">唸給我聽</span>
+        </button>
+        <button class="paw-btn" id="lesson-next" type="button">
+          <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+          <span id="lesson-next-label">下一頁</span>
+        </button>
+      </div>
+    </div>
+  </article>
+
+  <article class="card" id="report-card" hidden aria-labelledby="report-title">
+    <div class="card__head">
+      <span class="trophy-chip report-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg></span>
+      <div>
+        <p class="card__label">桐桐貓貓島</p>
+        <h2 class="card__title" id="report-title">回報問題</h2>
+      </div>
+      <button class="card__close" id="report-close" type="button" aria-label="關閉">×</button>
+    </div>
+    <div id="report-form">
+      <p class="card__text" id="report-instructions">選一個最像的，按送出，桐爸就會收到。</p>
+      <p class="report-where"><span class="report-where__tag" id="report-where-tag">會一起送出</span><span id="report-where"></span><span id="report-device-note">；還有你用的裝置和畫面大小</span></p>
+      <div class="report-kinds" role="group" aria-label="問題的種類">
+        <button class="unit-chip report-kind" type="button" data-kind="zhuyin" aria-pressed="false">注音怪怪的</button>
+        <button class="unit-chip report-kind" type="button" data-kind="question" aria-pressed="false">題目或答案怪怪的</button>
+        <button class="unit-chip report-kind" type="button" data-kind="screen" aria-pressed="false">畫面或按鈕怪怪的</button>
+        <button class="unit-chip report-kind" type="button" data-kind="idea" aria-pressed="false">我有新點子</button>
+      </div>
+      <p class="report-note" id="report-note">想多說一點可以打字，不要寫名字、學校和住址喔！</p>
+      <textarea class="report-text" id="report-text" rows="3" maxlength="500" aria-label="想多說的話" aria-describedby="report-note" placeholder="不寫也可以"></textarea>
+      <p class="report-error" id="report-error" hidden>現在沒有送成功，等一下再按一次送出，或是<a id="report-link" href="#" target="_blank" rel="noopener">改用表單網頁送出</a>（打的字要在那邊再打一次）。</p>
+      <div id="report-copy-fallback" hidden>
+        <label class="report-note" for="report-copy-text">可以長按下方文字，選取並複製回報。</label>
+        <textarea class="report-text" id="report-copy-text" rows="4" readonly></textarea>
+      </div>
+    </div>
+    <div class="report-done" id="report-done" hidden>
+      <p class="sheet__done-title" id="report-done-title">送出了！</p>
+      <p class="sheet__done-text" id="report-done-text">桐爸會去檢查，有錯就會改。</p>
+    </div>
+    <div class="card__dock">
+      <div class="diary-controls">
+        <button class="paw-btn paw-btn--read" id="report-read" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+          <span id="report-read-label">唸給我聽</span>
+        </button>
+        <button class="sticker sticker--solid report-send" id="report-send" type="button" disabled>送出</button>
+        <button class="sticker sticker--solid report-send" id="report-ok" type="button" hidden>好</button>
+      </div>
+    </div>
+  </article>
+
+  <article class="card" id="coach-card" hidden aria-labelledby="coach-title">
+    <div class="card__head">
+      <span class="trophy-chip coach-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3.5 10.5c5-3.2 12-3.2 17 0"/><path d="M19 10l2.5 4M19.5 10.5l-1 4.5"/></svg></span>
+      <div>
+        <p class="card__label">島上的教練</p>
+        <h2 class="card__title" id="coach-title">貓貓教練</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="card__lede">頭上綁著頭帶，用兩隻腳走路的貓。</p>
+    <p class="card__text">看到晃來晃去、頭上冒「？」的貓，教練就會走過去，叫牠去低階、中階或高階跳臺跳。</p>
+    <dl class="facts">
+      <dt>現在</dt><dd id="coach-doing"></dd>
+      <dt>叫去跳的貓</dt><dd id="coach-sent"></dd>
+    </dl>
+    <div class="card__actions">
+      <button class="sticker sticker--solid" id="coach-follow" type="button">跟著教練走</button>
+    </div>
+  </article>
+
+  <article class="card" id="rank-card" hidden aria-labelledby="rank-title">
+    <div class="card__head">
+      <span class="trophy-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10v6a5 5 0 0 1-10 0zM5 4h2v2.5A3.5 3.5 0 0 1 4 10a3 3 0 0 1-2-3V4zm14 0h3v3a3 3 0 0 1-2 3 3.5 3.5 0 0 1-3-3.5V4zM11 14h2v3h3v4H8v-4h3z"/></svg></span>
+      <div>
+        <p class="card__label">排行榜島</p>
+        <h2 class="card__title" id="rank-title">這次誰跳最高？</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="card__text" id="rank-note">每隻貓只算牠跳最高的那一次。名字旁邊蓋了「桐」字章的，是桐桐幫忙按的。</p>
+    <div class="tabs tabs--two" id="rank-kinds" role="tablist" aria-label="看哪一種比賽">
+      <button class="tab" type="button" role="tab" data-kind="jump" aria-selected="true">跳高</button>
+      <button class="tab" type="button" role="tab" data-kind="race" aria-selected="false">跑步</button>
+    </div>
+    <div class="tabs" id="rank-levels" role="tablist" aria-label="看哪一座跳臺">
+      <button class="tab" type="button" role="tab" data-level="all" aria-selected="true">全部</button>
+      <button class="tab" type="button" role="tab" data-level="low" aria-selected="false">低階</button>
+      <button class="tab" type="button" role="tab" data-level="mid" aria-selected="false">中階</button>
+      <button class="tab" type="button" role="tab" data-level="high" aria-selected="false">高階</button>
+    </div>
+    <ol class="ranks" id="rank-list"></ol>
+    <p class="empty" id="rank-empty" hidden>這座跳臺還沒有成績，貓貓正在排隊。</p>
+    <div class="reset">
+      <p id="rank-summary"></p>
+      <div class="reset__row" id="reset-ask">
+        <button class="sticker" id="reset-open" type="button">重新比一次</button>
+      </div>
+      <div class="reset__row" id="reset-confirm" hidden>
+        <p>確定要清空這次的成績嗎？</p>
+        <button class="sticker sticker--solid" id="reset-yes" type="button">清空成績</button>
+        <button class="sticker" id="reset-no" type="button">先不要</button>
+      </div>
+    </div>
+  </article>
+
+  <article class="card" id="profile-card" hidden aria-labelledby="profile-title">
+    <div class="card__head">
+      <span class="trophy-chip story-chip" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></span>
+      <div>
+        <p class="card__label">桐桐貓貓島</p>
+        <h2 class="card__title" id="profile-title">你的島主卡</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <form class="profile-form" id="profile-form" hidden>
+      <label class="profile-form__label" for="profile-input">你想叫什麼名字？</label>
+      <input class="report-text profile-input" id="profile-input" type="text" autocomplete="off" enterkeyhint="done" aria-describedby="profile-name-note">
+      <p class="report-note" id="profile-name-note">取一個綽號就好，不要寫真的名字喔！</p>
+      <p class="cloud-note">名字和累積的數字會存到島上的資料庫，換裝置才找得回來。</p>
+      <div class="card__actions">
+        <button class="sticker sticker--solid" id="profile-save" type="submit" disabled>就叫這個</button>
+        <button class="sticker" id="profile-skip" type="button">繼續當桐桐</button>
+      </div>
+    </form>
+    <button class="link-btn" id="profile-rename" type="button">改名字</button>
+    <p class="looks-title">島主的樣子</p>
+    <div class="looks" id="profile-looks"></div>
+    <div class="card__actions"><button class="sticker sticker--solid" id="profile-go-home" type="button" hidden>回島主之家</button></div>
+    <div class="profile-stats" id="profile-stats"></div>
+    <section class="cloud-box" id="profile-cloud" aria-labelledby="cloud-title">
+      <p class="cloud-box__title" id="cloud-title">島主暗號</p>
+      <div id="cloud-has" hidden>
+        <p class="cloud-code"><b id="cloud-code"></b><button class="sticker" id="cloud-copy" type="button">複製</button></p>
+        <p class="cloud-note">換裝置或資料不見了，輸入這組暗號就能把卡找回來，請大人幫忙記下來。名字和累積的數字存在島上的資料庫，只有用這組暗號才拿得到。</p>
+      </div>
+      <div id="cloud-none" hidden>
+        <p class="cloud-note">這張卡現在只記在這臺裝置上。拿到暗號，換裝置也找得回來；名字和累積的數字會存到島上的資料庫。</p>
+        <button class="sticker sticker--solid" id="cloud-get" type="button">拿到我的暗號</button>
+      </div>
+      <p class="cloud-status" id="cloud-status" role="status" hidden></p>
+      <button class="link-btn" id="cloud-restore-open" type="button">我有暗號，要找回我的卡</button>
+      <form class="cloud-restore" id="cloud-restore" hidden>
+        <label class="profile-form__label" for="cloud-input">輸入島主暗號</label>
+        <input class="report-text profile-input" id="cloud-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-describedby="cloud-error">
+        <p class="report-note" id="cloud-error" role="alert" hidden></p>
+        <p class="cloud-note" id="cloud-switch-note" hidden></p>
+        <div class="card__actions">
+          <button class="sticker sticker--solid" id="cloud-find" type="submit">找回來</button>
+          <button class="sticker" id="cloud-cancel" type="button">先不要</button>
+        </div>
+      </form>
+    </section>
+    <p class="profile-count" id="profile-count"></p>
+    <div id="profile-badges"></div>
+  </article>
+  <article class="card" id="home-card" hidden aria-labelledby="home-title">
+    <div class="card__head">
+      <span class="trophy-chip story-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2.5 11.5H5V21h5v-6h4v6h5v-9.5h2.5z"/></svg></span>
+      <div>
+        <p class="card__label">島主之家</p>
+        <h2 class="card__title" id="home-title"></h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="home-lede">你是這座島的島主，貓貓都是你的島民。</p>
+    <section class="sleep-box" id="sleep-box" hidden aria-live="polite">
+      <p class="sleep-box__title" id="sleep-title">島主正在睡覺</p>
+      <p class="sleep-box__power"><span aria-hidden="true">⚡</span> <span id="sleep-power">0</span><small>／30</small></p>
+      <p class="sleep-box__note" id="sleep-note"></p>
+      <button class="sticker sticker--solid" id="home-wake" type="button">起床</button>
+    </section>
+    <a class="sticker play-menu" href="./play.html" aria-label="回主選單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>回主選單</span></a><div id="home-pick" hidden>
+      <p class="looks-title">你想當什麼樣子的島主？</p>
+      <div class="looks" id="home-looks"></div>
+    </div>
+    <section class="home-box" aria-labelledby="home-news-title">
+      <p class="home-box__title" id="home-news-title">最近島上的新鮮事</p>
+      <ul class="home-news" id="home-news"></ul>
+    </section>
+    <button class="link-btn chat-more" id="home-change" type="button">換島主的樣子</button>
+    <div class="home-actions home-actions--sleepy" id="home-actions">
+      <button class="sticker" id="home-read" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/></svg>
+        <span id="home-read-label">唸給我聽</span>
+      </button>
+      <button class="sticker" id="home-sleep" type="button">回家睡覺</button>
+      <button class="sticker" id="home-stay" type="button">在家看島</button>
+      <button class="sticker sticker--solid" id="home-go" type="button">出門逛島</button>
+    </div>
+  </article>
+
+  <article class="card" id="shop-card" hidden aria-labelledby="shop-title">
+    <div class="card__head">
+      <span class="trophy-chip shop-chip" aria-hidden="true"><img src="portraits/clerk.webp" width="52" height="52" alt=""></span>
+      <div>
+        <p class="card__label">買了馬上吃掉、喝掉</p>
+        <h2 class="card__title" id="shop-title">貓貓商店</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="shop-have" aria-live="polite">
+      <span>島主的電 <span aria-hidden="true">⚡</span><b id="shop-power">30</b>／30</span>
+      <span>小魚金幣 <svg class="coin" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F7C531" stroke="#C99000" stroke-width="3"/><g fill="none" stroke="#8A5A00" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="21" cy="24" rx="11" ry="7.5"/><path d="M32 24l8-6.5v13z"/></g><circle cx="16.5" cy="22.5" r="1.8" fill="#8A5A00"/></svg><b id="shop-coins">0</b></span>
+    </p>
+    <ul class="shop-list" id="shop-list"></ul>
+    <p class="shop-msg" id="shop-msg" role="status"></p>
+  </article>
+
+  <article class="card" id="adopt-card" hidden aria-labelledby="adopt-title">
+    <div class="card__head">
+      <span class="trophy-chip adopt-chip" aria-hidden="true"><img src="portraits/catsuit.webp" width="52" height="52" alt=""></span>
+      <div>
+        <p class="card__label">假扮成貓的人</p>
+        <h2 class="card__title" id="adopt-title">貓貓領養島</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="chat-line" id="adopt-say" aria-live="polite"></p>
+    <p class="shop-have" id="adopt-have">
+      <span>島上的貓 <b id="adopt-count">0</b>／100</span>
+      <span>小魚金幣 <svg class="coin" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F7C531" stroke="#C99000" stroke-width="3"/><g fill="none" stroke="#8A5A00" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="21" cy="24" rx="11" ry="7.5"/><path d="M32 24l8-6.5v13z"/></g><circle cx="16.5" cy="22.5" r="1.8" fill="#8A5A00"/></svg><b id="adopt-coins">0</b></span>
+    </p>
+    <ul class="shop-list" id="adopt-list"></ul>
+    <div class="adopt-confirm" id="adopt-confirm" hidden>
+      <p class="adopt-confirm__text" id="adopt-confirm-text"></p>
+      <div class="card__actions">
+        <button class="sticker sticker--solid" id="adopt-yes" type="button">我會照顧牠</button>
+        <button class="sticker" id="adopt-no" type="button">再想想</button>
+      </div>
+    </div>
+    <div class="card__actions">
+      <button class="sticker" id="adopt-read" type="button" aria-pressed="false"><span id="adopt-read-label">唸給我聽</span></button>
+      <button class="sticker sticker--solid" id="adopt-done" type="button" hidden>就是牠們了！</button>
+    </div>
+  </article>
+
+  <article class="card" id="unlock-card" hidden aria-labelledby="unlock-title">
+    <div class="card__head">
+      <span class="trophy-chip adopt-chip" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M8 34c6-10 26-10 32 0z" fill="#7CC46C"/><path d="M24 12l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#FFC93C" stroke="#E8922A" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </span>
+      <div>
+        <p class="card__label">新的島開放了！</p>
+        <h2 class="card__title" id="unlock-title"></h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="card__text" id="unlock-lede"></p>
+    <div class="unlock-list" id="unlock-list"></div>
+    <div class="card__actions">
+      <button class="sticker" id="unlock-read" type="button" aria-pressed="false"><span id="unlock-read-label">唸給我聽</span></button>
+      <button class="sticker sticker--solid" id="unlock-go" type="button">去看看</button>
+    </div>
+  </article>
+
+  <article class="card" id="bridge-card" hidden aria-labelledby="bridge-title">
+    <div class="card__head">
+      <span class="trophy-chip adopt-chip" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M10 40V18l7 6h14l7-6v22z" fill="#F2A35A"/><path d="M10 18l4-10 5 9M38 18l-4-10-5 9" fill="#F2A35A" stroke="#DD7F33" stroke-width="2" stroke-linejoin="round"/><circle cx="19" cy="28" r="2.2" fill="#3B2F2A"/><circle cx="29" cy="28" r="2.2" fill="#3B2F2A"/><path d="M21 33q3 3 6 0" fill="none" stroke="#3B2F2A" stroke-width="2" stroke-linecap="round"/></svg>
+      </span>
+      <div>
+        <p class="card__label">島上發生了一件大事</p>
+        <h2 class="card__title" id="bridge-title">貓貓們去夏令營了！</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <div class="story" id="bridge-text">
+      <p>這段時間，島上的貓貓們一起去參加很遠很遠的貓貓夏令營，要去好久好久。島上一下子變得好安靜。</p>
+      <p>這時候，右下角多了一座「貓貓領養島」，島上住著一個假扮成貓的人。他說：「島上不能沒有貓！我來幫你找新的貓貓家人。」</p>
+      <p>先去貓貓領養島，領養你的第一批貓貓吧！島上的貓越多，開放的島就越多。你的小魚金幣、島主卡和徽章都還在喔。</p>
+    </div>
+    <div class="card__actions">
+      <button class="sticker" id="bridge-read" type="button" aria-pressed="false"><span id="bridge-read-label">唸給我聽</span></button>
+      <button class="sticker sticker--solid" id="bridge-go" type="button">去貓貓領養島</button>
+    </div>
+  </article>
+
+  <article class="card" id="weather-card" hidden aria-labelledby="weather-title">
+    <div class="card__head">
+      <h2 class="card__title" id="weather-title">島上的天氣</h2>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <label class="weather-city-label" for="weather-city">選一座城市</label>
+    <select class="weather-city" id="weather-city"></select>
+    <div class="weather-reading">
+      <p id="weather-local"></p>
+      <p id="weather-condition"></p>
+    </div>
+    <p class="weather-feedback" id="weather-feedback" role="status"></p>
+    <button class="sticker" id="weather-retry" type="button" hidden>重新讀取</button>
+    <div id="weather-demo" class="weather-demo" hidden>
+      <p>試看島上的天氣</p>
+      <div class="weather-demo__options">
+        <button class="sticker" type="button" data-weather-demo="day" aria-pressed="false">晴天</button>
+        <button class="sticker" type="button" data-weather-demo="night" aria-pressed="false">晚上</button>
+        <button class="sticker" type="button" data-weather-demo="rain" aria-pressed="false">下雨</button>
+      </div>
+      <button class="sticker" id="weather-live" type="button" hidden>回到城市天氣</button>
+    </div>
+    <p class="weather-credit">天氣資料由 <a  target="_blank" rel="noopener noreferrer">Open-Meteo</a> 提供。</p>
+  </article>
+
+  <article class="card" id="board-card" hidden aria-labelledby="board-title">
+    <div class="card__head">
+      <div>
+        <h2 class="card__title" id="board-title">圍棋島</h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <div class="card__actions board-menu" aria-label="圍棋島的玩法">
+      <button class="sticker" id="board-play" type="button" aria-pressed="false">跟貓貓下圍棋</button>
+      <button class="sticker" id="board-learn" type="button" aria-pressed="false">跟小熊老師學圍棋</button>
+    </div>
+    <p class="card__text" id="board-home">挑一隻你領養的貓貓下棋，或跟小熊老師學圍棋。</p>
+    <section id="board-pick" hidden aria-label="選對手">
+      <p class="card__text">選一隻貓貓。先吃到 5 顆就贏，每場用 5 個電，贏了拿 15 個小魚金幣。</p>
+      <ul class="board-cats" id="board-cats"></ul>
+      <button class="sticker sticker--solid" id="board-start" type="button" disabled>開始一局</button>
+      <p class="board-status" id="board-pick-error" aria-live="polite"></p>
+    </section>
+    <div id="board-lessons" class="board-menu" hidden aria-label="圍棋課程"></div>
+    <div class="board-layout" id="board-layout" hidden>
+      <figure class="board-figure">
+        <div id="board-grid" class="board-grid" role="group" aria-label="九路棋盤" aria-describedby="board-regions"></div>
+        <figcaption id="board-regions">金角在四角，銀邊沿棋盤外側，草肚皮在中央。正中的星位叫天元。</figcaption>
+      </figure>
+      <div class="board-notes">
+        <p class="board-progress" id="board-progress" hidden></p>
+        <p class="card__lede" id="board-caption"></p>
+        <p class="card__text" id="board-hint"></p>
+        <p class="board-score" id="board-score" hidden></p>
+        <p class="board-status" id="board-status" aria-live="polite"></p>
+        <div class="card__actions" id="board-turn-actions" hidden>
+          <button class="sticker" id="board-pass" type="button">過手</button>
+        </div>
+        <div id="board-result" class="card__actions" hidden>
+          <button class="sticker sticker--solid" id="board-rematch" type="button">再玩一場（5 個電）</button>
+          <button class="sticker" id="board-change" type="button">換一隻貓貓</button>
+        </div>
+        <div id="board-lesson-actions" class="card__actions" hidden>
+          <button class="sticker sticker--solid" id="board-next" type="button" hidden>下一步</button>
+          <button class="sticker" id="board-retry" type="button">重做這一題</button>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <aside id="island-other-tab" class="card" role="status" hidden>
+    <p class="card__lede">這個瀏覽器有另一個分頁正在玩。</p>
+    <p class="card__text">關閉原本的遊戲分頁，就可以從這裡繼續。</p>
+  </aside>
+
+  <article class="card" id="chat-card" hidden aria-labelledby="chat-name">
+    <div class="card__head">
+      <span class="cat-swatch" id="chat-swatch" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="rgba(34,37,58,0.55)"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg>
+      </span>
+      <div>
+        <p class="card__label" id="chat-coat"></p>
+        <h2 class="card__title" id="chat-name"></h2>
+      </div>
+      <button class="card__close" type="button" data-close aria-label="關閉">×</button>
+    </div>
+    <p class="chat-line" id="chat-line" aria-live="polite"></p>
+    <div class="chat-options">
+      <button class="sticker sticker--solid" id="chat-pet" type="button">摸摸牠</button>
+      <button class="sticker" id="chat-doing" type="button">你在做什麼？</button>
+      <button class="sticker" id="chat-best" type="button">你跳多高？</button>
+      <button class="sticker" id="chat-diary" type="button">你寫了什麼日記？</button>
+    </div>
+    <button class="link-btn chat-more" id="chat-info" type="button">看牠的資料</button>
+  </article>
+
+  <template id="look-template">
+    <button class="look-btn" type="button" data-look="man" aria-pressed="false" aria-label="大人，男生"><img src="portraits/man.webp" width="54" height="54" alt=""><span>大人<br>男生</span></button>
+    <button class="look-btn" type="button" data-look="woman" aria-pressed="false" aria-label="大人，女生"><img src="portraits/woman.webp" width="54" height="54" alt=""><span>大人<br>女生</span></button>
+    <button class="look-btn" type="button" data-look="boy" aria-pressed="false" aria-label="小孩，男生"><img src="portraits/boy.webp" width="54" height="54" alt=""><span>小孩<br>男生</span></button>
+    <button class="look-btn" type="button" data-look="girl" aria-pressed="false" aria-label="小孩，女生"><img src="portraits/girl.webp" width="54" height="54" alt=""><span>小孩<br>女生</span></button>
+    <button class="look-btn" type="button" data-look="cat" aria-pressed="false" aria-label="貓"><img src="portraits/cat.webp" width="54" height="54" alt=""><span>貓</span></button>
+  </template>
+  <template id="coin-icon"><svg class="coin" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F7C531" stroke="#C99000" stroke-width="3"/><g fill="none" stroke="#8A5A00" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="21" cy="24" rx="11" ry="7.5"/><path d="M32 24l8-6.5v13z"/></g><circle cx="16.5" cy="22.5" r="1.8" fill="#8A5A00"/></svg></template>
+  <template id="shop-icon-fruit"><svg class="shop-item__icon" viewBox="0 0 56 56" aria-hidden="true"><path d="M30 44c12 2 20-6 21-17-4 8-11 11-21 9z" fill="#FFC93C" stroke="#C99000" stroke-width="2" stroke-linejoin="round"/><circle cx="21" cy="30" r="14" fill="#E8453C" stroke="#B8302A" stroke-width="2"/><path d="M21 17c0-4 2-7 5-8" fill="none" stroke="#8A6446" stroke-width="2.6" stroke-linecap="round"/><path d="M23 14c4-4 9-3 10 0-4 3-8 3-10 0z" fill="#6FBF6A"/></svg></template>
+  <template id="shop-icon-water"><svg class="shop-item__icon" viewBox="0 0 56 56" aria-hidden="true"><rect x="22" y="5" width="12" height="7" rx="2" fill="#3E4BB8"/><path d="M20 14h16l3 8v24a4 4 0 0 1-4 4H21a4 4 0 0 1-4-4V22z" fill="#CDEBF8" stroke="#6FB4D6" stroke-width="2" stroke-linejoin="round"/><path d="M17 28h22M17 34h22M17 40h22" stroke="#6FB4D6" stroke-width="2"/></svg></template>
+  <template id="shop-icon-juice"><svg class="shop-item__icon" viewBox="0 0 56 56" aria-hidden="true"><path d="M30 18l6-12 5 2" fill="none" stroke="#E8466E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 22l5-6h14l5 6v24a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4z" fill="#FFA23D" stroke="#D97B14" stroke-width="2" stroke-linejoin="round"/><path d="M16 22h24" stroke="#D97B14" stroke-width="2"/><circle cx="28" cy="36" r="7" fill="#FFE08A" stroke="#D97B14" stroke-width="2"/></svg></template>
+  <template id="badge-paw"><svg class="badge__icon" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8.5"/><ellipse cx="11.5" cy="20" rx="4.3" ry="5.3"/><ellipse cx="19.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="28.5" cy="12.5" rx="4.3" ry="5.5"/><ellipse cx="36.5" cy="20" rx="4.3" ry="5.3"/></svg></template>
+</div>
+
+<script type="module" src="play-island.js?v=1"></script>
+</body>
+</html>

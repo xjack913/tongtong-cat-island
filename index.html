@@ -950,6 +950,15 @@
   .concert .scene-labels * { visibility:hidden!important; }
   @media(max-height:490px) { #stage-dock .dock__next, #stage-dock .dock__who { display:none; } }
 </style>
+<style>
+  .sticker.mini-trip { display:inline-flex; box-sizing:border-box; align-items:center; justify-content:center; gap:6px; line-height:1.35; text-decoration:none; background:#fff0ac; color:var(--ink-deep); touch-action:manipulation }
+  .sticker.mini-trip:hover { background:#ffe383 }
+  .sticker.mini-trip:focus-visible { outline:3px solid var(--ink); outline-offset:4px }
+  .card .mini-trip { width:100%; margin:12px 0; min-height:54px; padding:8px; font-size:clamp(16px,var(--zy-2),21px) }
+  @media(min-width:700px) and (max-width:1179px) {
+    .toolbar .mini-trip { font-size:14px; gap:2px; padding-inline:1px }
+  }
+</style>
 </head>
 <body>
 <div id="gather" role="status"><img width="96" height="96" src="portraits/cat.webp" alt=""><strong>貓咪們正在集合…</strong></div>
@@ -998,6 +1007,7 @@
         </svg>
         <span class="tool__label">天氣</span>
       </button>
+      <a class="sticker mini-trip" href="./play.html" aria-label="小遊戲島，進度分開儲存"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span class="tool__label">小遊戲島</span></a>
       <button class="sticker" id="report-open" type="button" aria-label="回報問題" aria-controls="report-card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>
         <span class="tool__label">回報問題</span>
@@ -1112,6 +1122,7 @@
       <p>現在你是這座島的島主，可是島上還沒有貓。到右下角的貓貓領養島，找假扮成貓的人領養第一批貓貓吧！</p>
       <p>島上的貓越多，開放的島就越多。領養的貓要照顧牠一輩子喔！</p>
     </div>
+    <a class="sticker mini-trip" href="./play.html" aria-label="小遊戲島，進度分開儲存"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span>小遊戲島（分開存檔）</span></a>
     <div class="story-actions">
       <button class="sticker" id="story-read" type="button" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
@@ -1538,6 +1549,7 @@
       <p class="sleep-box__note" id="sleep-note"></p>
       <button class="sticker sticker--solid" id="home-wake" type="button">起床</button>
     </section>
+    <a class="sticker mini-trip" href="./play.html" aria-label="小遊戲島，進度分開儲存"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6Z"/><path d="M6 11h4M8 9v4m6-1h.1m2.9-2h.1"/></svg><span>小遊戲島（分開存檔）</span></a>
     <div id="home-pick" hidden>
       <p class="looks-title">你想當什麼樣子的島主？</p>
       <div class="looks" id="home-looks"></div>
