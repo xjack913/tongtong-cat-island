@@ -18,7 +18,7 @@ import { drawFigure } from './figures.js';
 import { zhuyin, plainText } from './zhuyin.js';
 import {
   BADGES, BADGE_GROUPS, ISLAND_IDS, NAME_MAX, sanitizeProfile, sanitizeDeviceData, cleanName, playerName, stampChar, statValue, total, bestCm, seenCount, bump, addSeen, markDay, award, earnedDayText,
-  normalizeCode, formatCode, ownData, mergeOwn, applyRemote, ownedCats, adoptCat,
+  ownedCats, adoptCat,
   POWER_MAX, POWER_COST, SHOP_ITEMS, HOMEWORK_REWARD, coins, power, earnCoins, usePower, buyItem, jumpTop, noteJumpTop, jumpGrade, jumpReward, raceReward, sleepGain,
 } from './profile.js';
 import { composeNews, sanitizeNews, recordNews, recordJumpNews, recordRaceNews, chatGreeting, chatPet, chatDoing, chatBest, chatDiary, chatBusy } from './talk.js';
@@ -96,17 +96,10 @@ function el(tag, className, text) {
 }
 
 // 小遊戲島只使用本機獨立存檔，不啟用雲端、回報及分析。
-const CLOUD_API = '';
-const SYNC_DELAY = 20000;
 function track() {}
 
 function matchRecord(chess) {
   return chess ? { id: chess.id, cat: chess.cat, moves: chess.moves } : null;
-}
-
-async function cardMatchKey(code) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 // 音效全部由 island-sound.js 管理，與存檔及玩法分離。
@@ -144,7 +137,6 @@ function start(hotData = {}, ownsStore = false) {
   let coachOpen = false;
   let followingCoach = false;
   let learnOpen = false;
-  let cardAction = null;
 
   // 學習數學島：貓寫好放在講桌上的作業、正在改的那一疊
   let homework = readTrialHomework(stored.hw, performance.now(), cats.length);
@@ -224,13 +216,15 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   function save(chess = match, ownerProfile = profile, goParked = parkedMatches) {
-    return writeStore({
+    const ok = writeStore({
       records, race: raceBoard, sound: sound.on, diaries, diarySeeded: true, storySeen,
       // at 只在這個分頁計時，不存進 JSON，避免舊版當成日期補寫大量作業。
       hw: { ...homework, at: undefined },
       profile: ownerProfile, news: newsLog, stayHome: atHome, sleepAt, goMatch: matchRecord(chess), goParked, guestRecords: stored.guestRecords,
       adoptV: 1, bridgeSeen, before: stored.before, starter, pending, offer, introduced,
     });
+    $('play-warning').hidden = ok;
+    return ok;
   }
   save();
 
@@ -412,7 +406,6 @@ function start(hotData = {}, ownsStore = false) {
     if (fresh.length) announceBadges(fresh);
     if (!$('profile-card').hidden) renderProfile();
     renderWallet();
-    scheduleSync();
   }
 
   function tally(key) {
@@ -481,7 +474,6 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   function commitMatch(next, { cost = 0, reward = 0 } = {}) {
-    if (cardAction?.kind === 'restore') return '正在找島主卡，等一下再下棋。';
     // 棋局與錢包用同一份存檔。失敗時繼續顯示上一個成功存下來的盤面。
     const nextProfile = { ...profile, counts: { ...profile.counts }, earned: { ...profile.earned } };
     if (cost && !usePower(nextProfile, cost)) return '電不夠了，去商店買吃的，或回家睡覺。';
@@ -496,7 +488,6 @@ function start(hotData = {}, ownsStore = false) {
     if (reward) walletPop('小魚金幣 ＋' + reward);
     if (badges.length) announceBadges(badges);
     renderWallet();
-    scheduleSync();
     return '';
   }
 
@@ -721,7 +712,7 @@ function start(hotData = {}, ownsStore = false) {
   }
 
   let profileEditing = false;
-  // 第一次取完名字會留在島主卡（要看到島主暗號），關掉卡片才回到島主之家
+  // 第一次取完名字會留在島主卡，關掉卡片才回到島主之家
   let homeAfterProfile = false;
   // 預留文字的字也要選對讀音（量詞「個」）
   $('profile-input').placeholder = zhuyin(`最多 ${NAME_MAX} 個字`);
@@ -764,7 +755,6 @@ function start(hotData = {}, ownsStore = false) {
       $('profile-save').disabled = !cleanName(input.value);
       $('profile-skip').textContent = profile.name ? '先不改' : '繼續當桐桐';
     }
-    renderCloud();
     $('profile-stats').replaceChildren(...PROFILE_STATS.map(([label, value, unit]) => {
       const tile = el('div', 'stat-tile');
       const number = el('b', '', String(value()));
@@ -825,14 +815,12 @@ function start(hotData = {}, ownsStore = false) {
     profile.nameAt = Date.now();
     profileEditing = false;
     $('profile-input').blur();
-    save();
+    const saved = save();
     applyName();
     renderProfile();
     if (!$('learn-card').hidden) renderLearn();
     sound.play('stamp');
-    showToast(`${name}，歡迎來到貓貓島！`, '貓貓記住你的名字了');
-    if (profile.cloud.code) scheduleSync(0);
-    else linkCloud();
+    if (saved) showToast(`${name}，歡迎來到貓貓島！`, '貓貓記住你的名字了');
   });
 
   // ---------- 島主的樣子 ----------
@@ -848,7 +836,6 @@ function start(hotData = {}, ownsStore = false) {
     markLooks();
     syncOwnerButtons();
     save();
-    scheduleSync(0);
     sound.play('stamp');
     if (!$('home-card').hidden) renderHome();
     if (first) showToast('這就是你了！', '點地上就走過去，點貓貓可以聊天');
@@ -862,310 +849,9 @@ function start(hotData = {}, ownsStore = false) {
   });
   $('profile-looks').querySelectorAll('.look-btn').forEach((button) => button.setAttribute('tabindex', '0'));
 
-  // ---------- 島主暗號：存到雲端，換裝置或資料不見都找得回來 ----------
-  // 平常只存在這臺裝置；有暗號之後，動作停下來 20 秒、或離開頁面時送一次。連不上就先記在本機，等一下再試
-  let cloudState = 'idle';
-  let syncTimer = 0;
-  let syncFlight = null;
-  let lastSent = '';
-  $('cloud-input').placeholder = zhuyin('例如 K7MP-3XQ2');
-
-  function newDeviceId() {
-    if (crypto.randomUUID) return crypto.randomUUID();
-    return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  // 用 text/plain 送，瀏覽器不用先問一次 CORS，關分頁時也送得出去。連不上回 status 0
-  async function cloudPost(path, body, keepalive = false) {
-    if (!CLOUD_API) return { status: 0, body: {} };
-    try {
-      const res = await fetch(`${CLOUD_API}${path}`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), keepalive });
-      return { status: res.status, body: await res.json().catch(() => ({})) };
-    } catch {
-      return { status: 0, body: {} };
-    }
-  }
-
-  function setCloudState(state) {
-    cloudState = state;
-    if (!$('profile-card').hidden) renderCloud();
-  }
-
-  // 收到別臺裝置合起來的資料：畫面上的數字、名字、徽章跟著更新
-  function receiveOthers(others) {
-    const before = owned().length;
-    const renamed = applyRemote(profile, sanitizeDeviceData(others, cats.length));
-    const fresh = award(profile, dayKey());
-    save();
-    renderCloudProgress(before, renamed, fresh);
-  }
-
-  function renderCloudProgress(before, renamed, fresh) {
-    // 別臺裝置領養的貓也搬來這臺的島上
-    if (owned().length > before) setTimeout(() => catsChanged(before), 0);
-    if (renamed) applyName();
-    renderWallet();
-    if (fresh.length) announceBadges(fresh);
-    if (!$('profile-card').hidden) renderProfile();
-    if (!$('learn-card').hidden) renderLearn();
-  }
-
-  function scheduleSync(delay = SYNC_DELAY) {
-    if (!profile.cloud.code) return;
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => syncNow(), delay);
-  }
-
-  function syncNow({ keepalive = false, force = false, action = null } = {}) {
-    const owner = profile.cloud;
-    if (!owner.code || syncFlight || (cardAction?.kind === 'restore' && action !== cardAction)) return;
-    if (!owner.deviceId) owner.deviceId = newDeviceId();
-    const { code, deviceId } = owner;
-    const data = ownData(profile);
-    const sent = JSON.stringify(data);
-    if (sent === lastSent && !force) return;
-    clearTimeout(syncTimer);
-    const flight = cloudPost('/sync', { code, deviceId, data }, keepalive).then((res) => {
-      if (profile.cloud !== owner) return false;
-      if (res.status === 200 && res.body?.others?.counts) {
-        lastSent = sent;
-        receiveOthers(res.body.others);
-        setCloudState('saved');
-        if (JSON.stringify(ownData(profile)) !== lastSent) scheduleSync();
-        return true;
-      }
-      setCloudState(res.status === 404 ? 'missing' : 'offline');
-      if (res.status !== 404) scheduleSync(60000);
-      return false;
-    }).finally(() => {
-      syncFlight = null;
-    });
-    syncFlight = flight;
-    return flight;
-  }
-
-  // 開一張新卡：這臺裝置到現在累積的都帶上去
-  async function linkCloud() {}
-
-  const CLOUD_STATUS = {
-    idle: '',
-    saving: '正在存到島上的資料庫…',
-    saved: '已經存好了。',
-    offline: '現在連不上，數字還記在這臺裝置上，等一下會再試。',
-    missing: '島上的資料庫找不到這組暗號，數字還記在這臺裝置上。',
-    storage: '這臺裝置存不下島主卡，請允許網站儲存資料後再試一次。',
-  };
-
-  function renderCloud() {
-    const code = profile.cloud.code;
-    $('cloud-has').hidden = !code;
-    $('cloud-none').hidden = !!code || profileEditing;
-    $('cloud-code').textContent = formatCode(code);
-    const status = code || cloudState !== 'saved' ? CLOUD_STATUS[cloudState] : '';
-    $('cloud-status').hidden = !status;
-    $('cloud-status').textContent = status;
-    $('cloud-switch-note').hidden = !code;
-    $('cloud-switch-note').textContent = code
-      ? `這臺裝置現在是${who()}的卡。換過去之後，輸入原本的暗號 ${formatCode(code)} 還能換回來，先記下來喔。`
-      : '';
-  }
-
-  function closeRestore() {
-    if (cardAction?.kind === 'restore') {
-      cardAction = null;
-      scheduleSync();
-    }
-    $('cloud-restore').hidden = true;
-    $('cloud-restore-open').hidden = false;
-    $('cloud-error').hidden = true;
-    $('cloud-input').value = '';
-    $('cloud-find').disabled = false;
-  }
-
-  function restoreError(text) {
-    $('cloud-error').textContent = text;
-    $('cloud-error').hidden = false;
-    $('cloud-find').disabled = false;
-  }
-
-  // 輸入暗號找回卡：先不帶資料問一次，暗號對了才動這臺裝置的存檔
-  async function restoreCard(raw) {
-    if (cardAction?.kind === 'restore') return;
-    if (cardAction) {
-      restoreError('正在存新的島主卡，等一下再試一次。');
-      return;
-    }
-    const code = normalizeCode(raw);
-    if (!code) {
-      restoreError('暗號是 8 碼英文字母和數字，再看一次有沒有打錯。');
-      return;
-    }
-    if (code === profile.cloud.code) {
-      closeRestore();
-      showToast('這就是你現在的卡', '不用再找一次');
-      return;
-    }
-    const action = { kind: 'restore' };
-    cardAction = action;
-    $('cloud-find').disabled = true;
-    const owner = profile.cloud;
-    const switching = !!owner.code;
-    const deviceId = owner.deviceId || newDeviceId();
-    try {
-      if (!owner.deviceId) {
-        owner.deviceId = deviceId;
-        if (!save()) {
-          owner.deviceId = '';
-          restoreError('這臺裝置存不下島主卡，請允許網站儲存資料後再試一次。');
-          return;
-        }
-      }
-      const res = await cloudPost('/sync', { code, deviceId });
-      if (cardAction !== action || profile.cloud !== owner) return;
-      if (res.status === 404) {
-        restoreError('找不到這組暗號，再看一次有沒有打錯。');
-        return;
-      }
-      if (res.status !== 200 || !res.body?.others?.counts) {
-        restoreError('現在連不上，等一下再試一次。');
-        return;
-      }
-      let nextMatch = match;
-      let nextParked = parkedMatches;
-      if (switching) {
-        nextMatch = null;
-        // 棋盤只存本機。換回原本的卡時，繼續同一局。
-        const unfinished = match && !match.result;
-        if (unfinished || Object.keys(parkedMatches).length) {
-          if (!crypto.subtle) {
-            restoreError('這臺裝置暫時無法保存棋局，請稍後再換卡。');
-            return;
-          }
-          const [from, to] = await Promise.all([cardMatchKey(owner.code), cardMatchKey(code)]);
-          if (cardAction !== action || profile.cloud !== owner) return;
-          nextParked = { ...parkedMatches };
-          nextMatch = readMatch(nextParked[to], cats.length);
-          if (nextMatch && (nextMatch.result || nextMatch.moves.length % 2)) nextMatch = null;
-          delete nextParked[to];
-          if (unfinished) nextParked[from] = matchRecord(match);
-        }
-        if (syncFlight) await syncFlight;
-        if (cardAction !== action || profile.cloud !== owner) return;
-        // 舊卡有新進度時補送一次。必須等雲端確認最新的進度才換卡。
-        let saved = await syncNow({ force: true, action });
-        if (cardAction !== action || profile.cloud !== owner) return;
-        if (saved && JSON.stringify(ownData(profile)) !== lastSent) {
-          saved = await syncNow({ force: true, action });
-          if (cardAction !== action || profile.cloud !== owner) return;
-        }
-        if (!saved || JSON.stringify(ownData(profile)) !== lastSent) {
-          restoreError('原本的島主卡還沒存好，這臺的進度還在，等一下再試一次。');
-          return;
-        }
-      }
-
-      // 先確認新卡接受這臺裝置。只登記裝置，舊卡的進度不會送到新卡。
-      const target = await cloudPost('/sync', { code, deviceId, restore: true, data: {} });
-      if (cardAction !== action || profile.cloud !== owner) return;
-      if (target.status === 409) {
-        restoreError('這張島主卡的裝置名額已滿，這臺的進度還在。');
-        return;
-      }
-      if (target.status !== 200 || !target.body?.mine?.counts || !target.body?.others?.counts) {
-        restoreError('新卡還沒存好，這臺的進度還在，等一下再試一次。');
-        return;
-      }
-      if (switching && JSON.stringify(ownData(profile)) !== lastSent) {
-        restoreError('原本的島主卡還沒存好，這臺的進度還在，等一下再試一次。');
-        scheduleSync();
-        return;
-      }
-      const today = dayKey();
-      const mine = sanitizeDeviceData(target.body.mine, cats.length);
-      const next = switching
-        ? sanitizeProfile({ ...mine, firstDay: today, lastDay: today }, cats.length)
-        : { ...profile, ...mergeOwn(ownData(profile), mine) };
-      next.asked = true;
-      next.cloud = { code, deviceId };
-      const previousCats = owned();
-      const before = switching ? 0 : previousCats.length;
-      applyRemote(next, sanitizeDeviceData(target.body.others, cats.length));
-      const fresh = award(next, today);
-      if (!save(nextMatch, next, nextParked)) {
-        restoreError('這臺裝置存不下島主卡，請允許網站儲存資料後再試一次。');
-        return;
-      }
-      Object.assign(profile, next);
-      match = nextMatch;
-      parkedMatches = nextParked;
-      lastSent = '';
-      profileEditing = false;
-      cardAction = null;
-      closeRestore();
-      // 換卡已成功存入本機。舊卡的貓可能仍在排隊、比賽或被跟隨，不能只藏起模型。
-      // 只有新卡少了原有島民時才重建場景。重新開島會用新卡做首次同步。
-      if (switching) {
-        const current = new Set(owned());
-        if (previousCats.some((index) => !current.has(index))) {
-          location.reload();
-          return;
-        }
-      }
-      if (!$('board-card').hidden) closeCards();
-      renderCloudProgress(before, true, fresh);
-      if (switching) {
-        scene.setOpen(needMap());
-        updateNav();
-      }
-      syncOwnerButtons();
-      setCloudState('saving');
-      renderProfile();
-      sound.play('stamp');
-      showToast('找回來了！', `${who()}，歡迎回來`);
-      syncNow({ force: true });
-    } finally {
-      if (cardAction === action) {
-        cardAction = null;
-        $('cloud-find').disabled = false;
-      }
-    }
-  }
-
-  $('cloud-get').addEventListener('click', () => {
-    sound.unlock();
-    linkCloud();
-  });
-  $('cloud-restore-open').addEventListener('click', () => {
-    $('cloud-restore').hidden = false;
-    $('cloud-restore-open').hidden = true;
-    $('cloud-input').focus();
-  });
-  $('cloud-cancel').addEventListener('click', closeRestore);
-  $('cloud-restore').addEventListener('submit', (event) => {
-    event.preventDefault();
-    $('cloud-error').hidden = true;
-    restoreCard($('cloud-input').value);
-  });
-  $('cloud-copy').addEventListener('click', async () => {
-    const label = $('cloud-copy');
-    try {
-      await navigator.clipboard.writeText(formatCode(profile.cloud.code));
-      label.textContent = '複製好了';
-    } catch {
-      label.textContent = '請手抄下來';
-    }
-    setTimeout(() => {
-      label.textContent = '複製';
-    }, 2500);
-  });
-  // 離開頁面時把還沒送的補送出去
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      stopSpeaking();
-      syncNow({ keepalive: true });
-    }
+    if (document.hidden) stopSpeaking();
   });
-  window.addEventListener('pagehide', () => syncNow({ keepalive: true }));
 
   function refreshBoards() {
     if (CHOIR_TEST) return;
@@ -1731,7 +1417,7 @@ function start(hotData = {}, ownsStore = false) {
     if (c.type === 'characterData') markZhuyin(c.target);
     else c.addedNodes.forEach(markZhuyin);
   }));
-  ['diary-card', 'learn-card', 'lesson-card', 'story-card', 'report-card', 'profile-card', 'home-card', 'chat-card', 'shop-card', 'adopt-card', 'unlock-card', 'bridge-card', 'board-card'].forEach((id) => {
+  ['diary-card', 'learn-card', 'lesson-card', 'story-card', 'profile-card', 'home-card', 'chat-card', 'shop-card', 'adopt-card', 'unlock-card', 'bridge-card', 'board-card'].forEach((id) => {
     markZhuyin($(id));
     zhuyinWatch.observe($(id), { childList: true, characterData: true, subtree: true });
   });
@@ -2717,158 +2403,6 @@ function start(hotData = {}, ownsStore = false) {
     track('read_aloud', { what: 'bridge' });
   });
 
-  // ---------- 問題回報：送到桐爸的 Google 表單（不用登入，回報不公開） ----------
-  // 回報卡疊在正在看的卡片上面，自動附上看到哪裡：黑板課哪一頁、哪一張作業、哪一篇日記。
-  // 畫面上的字有注音，送出去的是不帶選擇子的原文
-  const REPORT_FORM = '';
-  const REPORT_FIELDS = { kind: 'entry.2056357624', where: 'entry.1964930136', text: 'entry.1806888704', device: 'entry.754595705' };
-  const reportReader = { button: $('report-read'), label: $('report-read-label'), idle: '唸給我聽' };
-  if (!synth) $('report-read').hidden = true;
-  const reportKinds = [...document.querySelectorAll('.report-kind')];
-  let reportKind = null;
-  let reportWhere = null;
-  if (PREVIEW) {
-    $('report-instructions').textContent = '選一個最像的，複製回報後貼到聊天裡。';
-    $('report-where-tag').textContent = '會一起複製';
-    $('report-device-note').textContent = '；還有畫面大小';
-    $('report-send').textContent = '複製回報';
-    $('report-done-title').textContent = '已複製回報！';
-    $('report-done-text').textContent = '可以把回報貼到聊天裡。';
-  }
-
-  function reportContext() {
-    if (!$('lesson-card').hidden) {
-      if (lessonUnit === null) return { from: 'lesson', show: '黑板課的單元選單', detail: '黑板課的單元選單' };
-      const page = LESSONS[lessonUnit][lessonPage];
-      const show = `黑板課：第 ${lessonUnit} 單元 ${MATH_UNITS[lessonUnit - 1].name}，第 ${lessonPage + 1} 頁`;
-      return { from: 'lesson', show, detail: `${show}「${page.title}」｜考考你：${page.ask}｜答案：${page.answer}` };
-    }
-    if (!$('learn-card').hidden) {
-      const s = stack[sheetIndex];
-      if (!s) return { from: 'learn', show: '改作業：講桌上的作業', detail: '改作業：講桌上的作業' };
-      const name = cats[s.cat].name;
-      const show = `改作業：第 ${s.p.unit} 單元 ${MATH_UNITS[s.p.unit - 1].name}，${name}的作業`;
-      return { from: 'learn', show, detail: `${show}｜題目：${s.p.text}｜${name}寫：${s.p.catAnswer}｜正確答案：${s.p.answer}` };
-    }
-    if (!$('diary-card').hidden) {
-      const diary = currentDiary();
-      if (!diary) return { from: 'diary', show: '日記：還沒有日記', detail: '日記：還沒有日記' };
-      const show = `日記：${cats[diary.cat].name}的日記，${diary.date}`;
-      // 日記裡可能寫著玩家取的名字，回報時換掉
-      const lines = diary.lines.join('');
-      return { from: 'diary', show, detail: `${show}｜${profile.name ? lines.replaceAll(profile.name, '玩家') : lines}` };
-    }
-    const place = NAV.find((n) => n.id === focus);
-    const show = `島上：${place ? place.label : '桐桐貓貓島'}`;
-    return { from: 'island', show, detail: show };
-  }
-
-  function openReport() {
-    sound.unlock();
-    stopSpeaking();
-    reportWhere = reportContext();
-    reportKind = null;
-    reportKinds.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    $('report-where').textContent = reportWhere.show;
-    $('report-text').value = '';
-    $('report-form').hidden = false;
-    $('report-error').hidden = true;
-    $('report-copy-fallback').hidden = true;
-    $('report-copy-text').value = '';
-    $('report-done').hidden = true;
-    $('report-send').hidden = false;
-    $('report-send').disabled = true;
-    $('report-ok').hidden = true;
-    $('report-card').hidden = false;
-    $('report-card').scrollTop = 0;
-    track('report_open', { what: reportWhere.from });
-  }
-
-  function closeReport() {
-    if (speaking === reportReader) stopSpeaking();
-    $('report-card').hidden = true;
-  }
-
-  $('report-open').addEventListener('click', () => {
-    if ($('report-card').hidden) openReport();
-    else closeReport();
-  });
-  $('report-close').addEventListener('click', closeReport);
-  $('report-ok').addEventListener('click', closeReport);
-  reportKinds.forEach((button) => button.addEventListener('click', () => {
-    reportKind = button;
-    reportKinds.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
-    $('report-send').disabled = false;
-    sound.play('pop');
-  }));
-  $('report-read').addEventListener('click', () => {
-    if (speaking === reportReader) {
-      stopSpeaking();
-      return;
-    }
-    const text = $('report-done').hidden
-      ? `回報問題。${plainText($('report-instructions').textContent)}可以選：${reportKinds.map((b) => plainText(b.textContent)).join('、')}。${plainText($('report-note').textContent)}`
-      : plainText($('report-done').textContent).replace(/\s+/g, '');
-    speak(text, reportReader);
-    track('read_aloud', { what: 'report' });
-  });
-
-  $('report-send').addEventListener('click', async () => {
-    if (!reportKind || !reportWhere) return;
-    const kind = plainText(reportKind.textContent);
-    const description = $('report-text').value.trim();
-    const button = $('report-send');
-    button.disabled = true;
-    const where = reportWhere;
-    if (PREVIEW) {
-      const draft = ['桐桐貓貓島回報', kind, where.show, `畫面：${innerWidth}×${innerHeight}`, description].filter(Boolean).join('\n');
-      try {
-        await navigator.clipboard.writeText(draft);
-      } catch {
-        if (reportWhere !== where || $('report-card').hidden) return;
-        const field = $('report-copy-text');
-        field.value = draft;
-        $('report-copy-fallback').hidden = false;
-        field.focus();
-        field.select();
-        button.disabled = false;
-        return;
-      }
-      if (reportWhere !== where || $('report-card').hidden) return;
-    } else {
-      const fields = {
-        [REPORT_FIELDS.kind]: kind,
-        [REPORT_FIELDS.where]: where.detail,
-        [REPORT_FIELDS.text]: description,
-        [REPORT_FIELDS.device]: `${location.host || '本機檔案'}｜${innerWidth}×${innerHeight}｜${navigator.userAgent}`,
-      };
-      $('report-error').hidden = true;
-      try {
-        // Google 表單不回 CORS 標頭，只能用 no-cors 送：送得出去就算成功，看不到表單的回覆
-        await fetch(`${REPORT_FORM}/formResponse`, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(fields) });
-      } catch {
-        // 小朋友打的字不放進網址（會留在瀏覽紀錄），到表單上再打一次
-        const link = new URL(`${REPORT_FORM}/viewform`);
-        link.searchParams.set('usp', 'pp_url');
-        Object.entries(fields).forEach(([key, value]) => {
-          if (key !== REPORT_FIELDS.text) link.searchParams.set(key, value);
-        });
-        $('report-link').href = link.href;
-        $('report-error').hidden = false;
-        $('report-error').scrollIntoView({ block: 'nearest' });
-        button.disabled = false;
-        return;
-      }
-      track('report_send', { what: reportKind.dataset.kind });
-    }
-    if (speaking === reportReader) stopSpeaking();
-    sound.play('stamp');
-    $('report-form').hidden = true;
-    $('report-done').hidden = false;
-    button.hidden = true;
-    $('report-ok').hidden = false;
-  });
-
   // ---------- 破紀錄橫幅 ----------
   function setJumpDock(active) {
     const dock = $('dock'),
@@ -2902,7 +2436,6 @@ function start(hotData = {}, ownsStore = false) {
 
   // ---------- 卡片 ----------
   function closeCards() {
-    if (!$('cloud-restore').hidden) closeRestore();
     document.querySelectorAll('.card').forEach((card) => {
       card.hidden = true;
     });
@@ -2948,8 +2481,7 @@ function start(hotData = {}, ownsStore = false) {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || $('sound-room')?.open) return;
     if (showRequest) return leaveShow();
-    if ($('report-card').hidden) closeCards();
-    else closeReport();
+    closeCards();
   });
 
   $('help-open').addEventListener('click', () => {
@@ -3543,9 +3075,7 @@ function start(hotData = {}, ownsStore = false) {
   }
   tallied();
 
-  // 有暗號就先對一次雲端；有名字還沒有暗號（連不上或舊版取的名字）就補開一張
-  if (profile.cloud.code) syncNow({ force: true });
-  else if (profile.name) linkCloud();
+
 }
 
 // 一個存檔只有一個遊戲分頁寫入。第二個分頁等待，取得鎖後才讀取當下的存檔。

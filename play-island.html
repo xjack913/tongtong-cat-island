@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="portraits/cat.webp"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HNyLv0Knl+tpLN7cc5tMXJTosgPdzWKyBCJ1QAU4A3M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
-<style>#weather-open,#report-open,#cloud-get,.cloud-box,#cloud-restore-open,#rank-reset {display:none!important}</style>
+<style>#play-warning{position:fixed;top:env(safe-area-inset-top,0px);z-index:10000;left:50%;transform:translateX(-50%);width:min(95%,550px);padding:8px 12px;text-align:center;background:#fff0ac;color:#442511;border-radius:14px;pointer-events:none}
+#weather-open,#rank-reset {display:none!important}</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="很愛貓的桐桐把流浪貓接到自己畫的島上照顧，大家一起跳高、表演、寫日記、上數學課。來當島主吧！">
@@ -994,6 +995,7 @@
 #sheet-dot{width:42px;height:42px;background-size:contain;background-position:center;background-repeat:no-repeat;border:0;box-shadow:none}
 </style></head>
 <body>
+<p role="alert" id="play-warning" hidden>這次進度無法儲存。請確認瀏覽器有足夠空間，並關閉其他遊戲分頁。</p>
 <div id="gather" role="status"><img width="96" height="96" src="portraits/cat.webp" alt=""><strong>貓咪們正在集合…</strong></div>
 <div class="app" id="app">
   <div class="scene" id="scene" role="img" aria-label="桐桐貓貓島 3D 地圖：中間是貓貓之家，左上是高階跳臺、上面中間是表演區、右上是中階跳臺和多多紙箱區、右邊是低階跳臺和日記區，最左上角是有黑板的學習數學島，下面有魚池公園和合體公園，左下是排行榜島，下面中間是島主之家，最下面是有七條跑道的跑步田徑場島，它的左邊是有條紋遮陽棚攤子的貓貓商店，島和島之間用木板橋連起來，島上全都是貓，還有一隻綁頭帶、兩腳走路的貓貓教練，和一隻戴眼鏡的貓貓老師；貓貓商店有一位小女孩店員。"></div>
@@ -1040,10 +1042,7 @@
         </svg>
         <span class="tool__label">天氣</span>
       </button>
-      <a class="sticker play-menu" href="./play.html" aria-label="回主選單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span class="tool__label">回主選單</span></a><button class="sticker" id="report-open" type="button" aria-label="回報問題" aria-controls="report-card">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>
-        <span class="tool__label">回報問題</span>
-      </button>
+      <a class="sticker play-menu" href="./play.html" aria-label="回主選單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span class="tool__label">回主選單</span></a>
     </div>
   </header>
 
@@ -1417,47 +1416,6 @@
     </div>
   </article>
 
-  <article class="card" id="report-card" hidden aria-labelledby="report-title">
-    <div class="card__head">
-      <span class="trophy-chip report-chip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg></span>
-      <div>
-        <p class="card__label">桐桐貓貓島</p>
-        <h2 class="card__title" id="report-title">回報問題</h2>
-      </div>
-      <button class="card__close" id="report-close" type="button" aria-label="關閉">×</button>
-    </div>
-    <div id="report-form">
-      <p class="card__text" id="report-instructions">選一個最像的，按送出，桐爸就會收到。</p>
-      <p class="report-where"><span class="report-where__tag" id="report-where-tag">會一起送出</span><span id="report-where"></span><span id="report-device-note">；還有你用的裝置和畫面大小</span></p>
-      <div class="report-kinds" role="group" aria-label="問題的種類">
-        <button class="unit-chip report-kind" type="button" data-kind="zhuyin" aria-pressed="false">注音怪怪的</button>
-        <button class="unit-chip report-kind" type="button" data-kind="question" aria-pressed="false">題目或答案怪怪的</button>
-        <button class="unit-chip report-kind" type="button" data-kind="screen" aria-pressed="false">畫面或按鈕怪怪的</button>
-        <button class="unit-chip report-kind" type="button" data-kind="idea" aria-pressed="false">我有新點子</button>
-      </div>
-      <p class="report-note" id="report-note">想多說一點可以打字，不要寫名字、學校和住址喔！</p>
-      <textarea class="report-text" id="report-text" rows="3" maxlength="500" aria-label="想多說的話" aria-describedby="report-note" placeholder="不寫也可以"></textarea>
-      <p class="report-error" id="report-error" hidden>現在沒有送成功，等一下再按一次送出，或是<a id="report-link" href="#" target="_blank" rel="noopener">改用表單網頁送出</a>（打的字要在那邊再打一次）。</p>
-      <div id="report-copy-fallback" hidden>
-        <label class="report-note" for="report-copy-text">可以長按下方文字，選取並複製回報。</label>
-        <textarea class="report-text" id="report-copy-text" rows="4" readonly></textarea>
-      </div>
-    </div>
-    <div class="report-done" id="report-done" hidden>
-      <p class="sheet__done-title" id="report-done-title">送出了！</p>
-      <p class="sheet__done-text" id="report-done-text">桐爸會去檢查，有錯就會改。</p>
-    </div>
-    <div class="card__dock">
-      <div class="diary-controls">
-        <button class="paw-btn paw-btn--read" id="report-read" type="button" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
-          <span id="report-read-label">唸給我聽</span>
-        </button>
-        <button class="sticker sticker--solid report-send" id="report-send" type="button" disabled>送出</button>
-        <button class="sticker sticker--solid report-send" id="report-ok" type="button" hidden>好</button>
-      </div>
-    </div>
-  </article>
 
   <article class="card" id="coach-card" hidden aria-labelledby="coach-title">
     <div class="card__head">
@@ -1527,7 +1485,7 @@
       <label class="profile-form__label" for="profile-input">你想叫什麼名字？</label>
       <input class="report-text profile-input" id="profile-input" type="text" autocomplete="off" enterkeyhint="done" aria-describedby="profile-name-note">
       <p class="report-note" id="profile-name-note">取一個綽號就好，不要寫真的名字喔！</p>
-      <p class="cloud-note">名字和累積的數字會存到島上的資料庫，換裝置才找得回來。</p>
+      <p class="cloud-note">小遊戲島的名字和進度只存在這個瀏覽器，換裝置無法找回。</p>
       <div class="card__actions">
         <button class="sticker sticker--solid" id="profile-save" type="submit" disabled>就叫這個</button>
         <button class="sticker" id="profile-skip" type="button">繼續當桐桐</button>
@@ -1538,29 +1496,6 @@
     <div class="looks" id="profile-looks"></div>
     <div class="card__actions"><button class="sticker sticker--solid" id="profile-go-home" type="button" hidden>回島主之家</button></div>
     <div class="profile-stats" id="profile-stats"></div>
-    <section class="cloud-box" id="profile-cloud" aria-labelledby="cloud-title">
-      <p class="cloud-box__title" id="cloud-title">島主暗號</p>
-      <div id="cloud-has" hidden>
-        <p class="cloud-code"><b id="cloud-code"></b><button class="sticker" id="cloud-copy" type="button">複製</button></p>
-        <p class="cloud-note">換裝置或資料不見了，輸入這組暗號就能把卡找回來，請大人幫忙記下來。名字和累積的數字存在島上的資料庫，只有用這組暗號才拿得到。</p>
-      </div>
-      <div id="cloud-none" hidden>
-        <p class="cloud-note">這張卡現在只記在這臺裝置上。拿到暗號，換裝置也找得回來；名字和累積的數字會存到島上的資料庫。</p>
-        <button class="sticker sticker--solid" id="cloud-get" type="button">拿到我的暗號</button>
-      </div>
-      <p class="cloud-status" id="cloud-status" role="status" hidden></p>
-      <button class="link-btn" id="cloud-restore-open" type="button">我有暗號，要找回我的卡</button>
-      <form class="cloud-restore" id="cloud-restore" hidden>
-        <label class="profile-form__label" for="cloud-input">輸入島主暗號</label>
-        <input class="report-text profile-input" id="cloud-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-describedby="cloud-error">
-        <p class="report-note" id="cloud-error" role="alert" hidden></p>
-        <p class="cloud-note" id="cloud-switch-note" hidden></p>
-        <div class="card__actions">
-          <button class="sticker sticker--solid" id="cloud-find" type="submit">找回來</button>
-          <button class="sticker" id="cloud-cancel" type="button">先不要</button>
-        </div>
-      </form>
-    </section>
     <p class="profile-count" id="profile-count"></p>
     <div id="profile-badges"></div>
   </article>

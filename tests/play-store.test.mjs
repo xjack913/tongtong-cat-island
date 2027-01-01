@@ -68,5 +68,9 @@ test('三個原島入口僅連結到小遊戲島，兩個新頁面都只載入�
     assert.match(source,/from '\.\/play-store\.js'/);
     assert.doesNotMatch(source,/localStorage|tong-cat-island-v|tung-family-play|tong-api\.|docs\.google/);
   }
-  assert.ok(read('play-island.js').includes("const CLOUD_API = '';"));
+  const island=read('play-island.html');
+  assert.match(island,/進度只存在這個瀏覽器，換裝置無法找回/);
+  assert.doesNotMatch(island,/島上的資料庫|島主暗號|id="report-open"/);
+  assert.doesNotMatch(read('play-island.js'),/CLOUD_API|fetch\(|linkCloud|cloudPost|REPORT_FORM/);
+  assert.ok(island.includes('id="play-warning"'));
 });
